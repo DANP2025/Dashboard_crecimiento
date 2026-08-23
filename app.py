@@ -455,29 +455,29 @@ if not df_latest.empty:
             phv_pct = data_jug['% PHV'].values[0]
             grt_val = data_jug['Gr.T'].values[0]
             
-            # Clasificación de Fase
+            # Lógica de Fases
             if mo_val < -1:
                 fase = "PRE-PHV (Fase Pre-Puberal)"
-                color_fase = "#10B981" # Verde
-                foco_fisico = "<ul><li><b>Fuerza:</b> Dominio del peso corporal, saltos básicos, técnica de patrones de movimiento.</li><li><b>Velocidad:</b> Agilidad multidireccional, velocidad de reacción (neural).</li><li><b>Resistencia:</b> Juegos reducidos, desarrollo aeróbico lúdico.</li></ul>"
+                color_fase = "#10B981" 
+                foco_fisico = "<ul><li><b>Fuerza:</b> Dominio del peso corporal, estabilidad central y <b>mecánicas de aterrizaje</b> (preparación para el estirón).</li><li><b>Velocidad:</b> Agilidad multidireccional y reacción (neural).</li><li><b>Resistencia:</b> Juegos reducidos, desarrollo aeróbico lúdico.</li></ul>"
                 foco_tec = "<ul><li>Alta capacidad de aprendizaje motor. Ideal para adquirir gestos técnicos complejos.</li><li>Fomentar la exploración de diferentes posiciones en el campo.</li></ul>"
-                riesgo = "Riesgo Bajo/Moderado. Monitorear inicio de molestias en talones (Enfermedad de Sever)."
+                riesgo = "Riesgo general Bajo. Fase de preparación. La ventana de vulnerabilidad (Sever/Osgood-Schlatter) iniciará al acercarse al 83-85% de la estatura adulta."
             elif -1 <= mo_val <= 1:
-                fase = "CIRCA-PHV (Ventana de Estirón Puberal)"
-                color_fase = "#F59E0B" # Amarillo/Naranja
-                foco_fisico = "<ul><li><b>Fuerza:</b> Mantenimiento de fuerza base. Movilidad articular y estabilidad del Core (Core Stability). Evitar cargas máximas espinales.</li><li><b>Velocidad:</b> Foco en técnica de carrera, adaptación a las nuevas palancas óseas.</li><li><b>Prevención:</b> Reducción de impactos y pliometría intensa.</li></ul>"
-                foco_tec = "<ul><li><b>Torpeza Adolescente (Adolescent Awkwardness):</b> Pérdida temporal de coordinación. Tener paciencia con la regresión técnica.</li><li>Priorizar habilidades simples y toma de decisión.</li></ul>"
-                riesgo = "Riesgo MUY ALTO de lesiones de cartílago de crecimiento (Osgood-Schlatter, tendinopatías). Controlar volumen."
+                fase = "CIRCA-PHV (Ventana del Estirón)"
+                color_fase = "#F59E0B" 
+                foco_fisico = "<ul><li><b>Fuerza:</b> Mantenimiento de fuerza base y Core. Evitar cargas axiales máximas.</li><li><b>Velocidad:</b> Foco en técnica de carrera, adaptación a nuevas palancas.</li><li><b>Prevención:</b> Reducción de impactos y pliometría intensa.</li></ul>"
+                foco_tec = "<ul><li><b>Torpeza Adolescente:</b> Pérdida temporal de coordinación. Tener paciencia con la regresión técnica.</li><li>Priorizar habilidades simples y toma de decisión.</li></ul>"
+                riesgo = "Riesgo MUY ALTO de apofisitis (Osgood-Schlatter, Sever). El pico de riesgo de lesiones de crecimiento ocurre al ~91% de estatura adulta."
             else:
                 fase = "POST-PHV (Fase de Maduración Final)"
-                color_fase = "#3B82F6" # Azul
-                foco_fisico = "<ul><li><b>Fuerza:</b> Ventana óptima para hipertrofia (pico de testosterona). Entrenamiento de fuerza estructural y potencia (Pesas).</li><li><b>Velocidad:</b> Entrenamientos intensivos de sprint y capacidad anaeróbica láctica.</li><li><b>Resistencia:</b> Trabajo intervalado de alta intensidad (HIIT).</li></ul>"
+                color_fase = "#3B82F6" 
+                foco_fisico = "<ul><li><b>Fuerza:</b> Ventana óptima para hipertrofia. Entrenamiento de fuerza estructural (Pesas).</li><li><b>Velocidad:</b> Entrenamientos intensivos de sprint.</li><li><b>Resistencia:</b> Trabajo intervalado de alta intensidad (HIIT).</li></ul>"
                 foco_tec = "<ul><li>Estabilización de palancas articulares. Coordinación fina recuperada.</li><li>Especialización en tareas posicionales exigentes.</li></ul>"
-                riesgo = "Riesgo muscular y articular adulto. Foco en asimetrías y prevención de ligamentos cruzados."
+                riesgo = "Riesgo muscular y articular adulto (isquiotibiales, ligamentos). Foco en asimetrías."
 
             # Control de Tasa de Crecimiento
             if pd.isna(grt_val):
-                alerta_carga = "<span style='color: #64748B;'>⚠️ <i>TASA DE CRECIMIENTO: Faltan evaluaciones previas para medir el estirón (Δ cm/año). Se asume un ritmo estable.</i></span>"
+                alerta_carga = "<span style='color: #64748B;'>⚠️ <i>TASA DE CRECIMIENTO: Faltan datos. <b>No asumir estabilidad</b>: prioridad agendar nueva medición en 3-4 meses para establecer el riesgo (Δ cm/año).</i></span>"
             elif grt_val >= 7.2:
                 alerta_carga = f"<span style='color: #EF4444; font-weight: 800;'>🚨 CRECIMIENTO ACELERADO ({grt_val:.1f} cm/año):</span> Estirón puberal intenso. Reducir volumen semanal y saltos."
             elif grt_val >= 5:
