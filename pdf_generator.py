@@ -273,21 +273,28 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     if jug_sel != "Todos" and not data_jug.empty:
         pah_val = data_jug['Altura_Adulta_Predicha'].values[0]
         if pd.notna(pah_val):
-            pdf.ln(4)
-            pdf.set_font(font_name, "", 16)
+            pdf.ln(6)
+            pdf.set_font(font_name, "", 18)
             pdf.set_text_color(15, 23, 42)
             pdf.cell(0, 8, f"Proyeccion de Estatura Final: {pah_val:.1f} cm", ln=True, align="L")
-            
-            pdf.set_font(font_name, "", 14)
-            pdf.set_text_color(30, 58, 138)
-            pdf.cell(90, 6, f"> 50% Prob. (Tipico): {pah_val-2.2:.1f} cm - {pah_val+2.2:.1f} cm", ln=0)
-            pdf.set_text_color(146, 64, 14)
-            pdf.cell(90, 6, f"> 90% Prob. (Clinico): {pah_val-5.3:.1f} cm - {pah_val+5.3:.1f} cm", ln=True)
-            
             pdf.ln(2)
+            
+            # Bloque 50% Probabilidad (Fondo Celeste)
+            pdf.set_font(font_name, "", 14)
+            pdf.set_fill_color(224, 242, 254)
+            pdf.set_text_color(30, 58, 138)
+            pdf.cell(0, 8, f"  >> 50% Probabilidad: {pah_val-2.2:.1f} cm  -  {pah_val+2.2:.1f} cm", border=0, ln=True, fill=True, align="L")
+            pdf.ln(1)
+            
+            # Bloque 90% Probabilidad (Fondo Amarillo Claro)
+            pdf.set_fill_color(254, 243, 199)
+            pdf.set_text_color(146, 64, 14)
+            pdf.cell(0, 8, f"  >> 90% Probabilidad: {pah_val-5.3:.1f} cm  -  {pah_val+5.3:.1f} cm", border=0, ln=True, fill=True, align="L")
+            
+            pdf.ln(3)
             pdf.set_font(font_name, "", 11)
             pdf.set_text_color(100, 100, 100)
-            pdf.multi_cell(0, 5, "La regla del 70-85%: La genetica define entre el 70% y el 85% de la altura final. El 15% al 30% restante dependera de factores ambientales como la nutricion, la calidad del sueno y la prevencion de sobrecargas fisicas.", border=0, align="L")
+            pdf.multi_cell(0, 5, "NOTA: La genetica define entre el 70% y el 85% de la altura final. El 15% al 30% restante dependera de factores ambientales controlables como la nutricion, la calidad del sueno y la prevencion de sobrecargas fisicas.", border=0, align="L")
             pdf.ln(5)
 
     df_plot = df_filtrado.dropna(subset=['M.O'])

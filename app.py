@@ -249,16 +249,16 @@ if not df_latest.empty:
                         <h4 style="color: #0F172A; margin-top: 0; font-family: 'Agency FB'; font-size: 1.8rem; letter-spacing: 0.5px;">PROYECCIÓN DE ESTATURA FINAL: {pah_val:.1f} cm</h4>
                         <div style="display: flex; gap: 15px; margin-bottom: 12px; flex-wrap: wrap;">
                             <div style="flex: 1; min-width: 200px; background: #E0F2FE; border-left: 5px solid #3B82F6; padding: 12px; border-radius: 6px;">
-                                <p style="margin:0; font-size: 1.1rem; color: #1E3A8A; font-family: 'Agency FB';"><b>50% Probabilidad (Caso Típico):</b></p>
+                                <p style="margin:0; font-size: 1.1rem; color: #1E3A8A; font-family: 'Agency FB';"><b>50% Probabilidad:</b></p>
                                 <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #1D4ED8;">{pah_val-2.2:.1f} cm - {pah_val+2.2:.1f} cm</p>
                             </div>
                             <div style="flex: 1; min-width: 200px; background: #FEF3C7; border-left: 5px solid #F59E0B; padding: 12px; border-radius: 6px;">
-                                <p style="margin:0; font-size: 1.1rem; color: #92400E; font-family: 'Agency FB';"><b>90% Probabilidad (Límite Clínico):</b></p>
+                                <p style="margin:0; font-size: 1.1rem; color: #92400E; font-family: 'Agency FB';"><b>90% Probabilidad:</b></p>
                                 <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #B45309;">{pah_val-5.3:.1f} cm - {pah_val+5.3:.1f} cm</p>
                             </div>
                         </div>
                         <p style="font-size: 0.95rem; color: #64748B; margin: 0; font-style: italic; line-height: 1.4;">
-                        <b>La regla del 70-85%:</b> La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.
+                        <b>NOTA:</b> La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.
                         </p>
                     </div>
                     """, unsafe_allow_html=True)
