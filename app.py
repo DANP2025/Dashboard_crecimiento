@@ -240,6 +240,29 @@ if not df_latest.empty:
             styled_df = df_display.sort_values('Nombre y\nApellido')[cols_table].style.format(generar_formato(df_display[cols_table]))
             render_html_table(styled_df, height="500px")
 
+            # Proyección Dinámica de Estatura
+            if jug_sel != "Todos" and not data_jug.empty:
+                pah_val = data_jug['Altura_Adulta_Predicha'].values[0]
+                if pd.notna(pah_val):
+                    st.markdown(f"""
+                    <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin-top: 20px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+                        <h4 style="color: #0F172A; margin-top: 0; font-family: 'Agency FB'; font-size: 1.8rem; letter-spacing: 0.5px;">PROYECCIÓN DE ESTATURA FINAL: {pah_val:.1f} cm</h4>
+                        <div style="display: flex; gap: 15px; margin-bottom: 12px; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 200px; background: #E0F2FE; border-left: 5px solid #3B82F6; padding: 12px; border-radius: 6px;">
+                                <p style="margin:0; font-size: 1.1rem; color: #1E3A8A; font-family: 'Agency FB';"><b>50% Probabilidad (Caso Típico):</b></p>
+                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #1D4ED8;">{pah_val-2.2:.1f} cm - {pah_val+2.2:.1f} cm</p>
+                            </div>
+                            <div style="flex: 1; min-width: 200px; background: #FEF3C7; border-left: 5px solid #F59E0B; padding: 12px; border-radius: 6px;">
+                                <p style="margin:0; font-size: 1.1rem; color: #92400E; font-family: 'Agency FB';"><b>90% Probabilidad (Límite Clínico):</b></p>
+                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #B45309;">{pah_val-5.3:.1f} cm - {pah_val+5.3:.1f} cm</p>
+                            </div>
+                        </div>
+                        <p style="font-size: 0.95rem; color: #64748B; margin: 0; font-style: italic; line-height: 1.4;">
+                        <b>La regla del 70-85%:</b> La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.
+                        </p>
+                    </div>
+                    """, unsafe_allow_html=True)
+
         with col_grafico:
             st.markdown("<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Distribución del Estatus Madurativo (%PAH)</h3>", unsafe_allow_html=True)
             df_bar = df_filtrado.dropna(subset=['% PHV']).sort_values('Nombre y Apellido')
