@@ -102,18 +102,24 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     
     if not data_jug.empty:
         v_edad = f"{data_jug['Edad_Decimal'].values[0]:.2f}"
-        if 'Edad PHV' in data_jug.columns:
-            v_edad_phv = f"{data_jug['Edad PHV'].values[0]:.2f}"
-        elif 'Edad Biológica' in data_jug.columns:
+        
+        if 'Edad PHV' in data_jug.columns and pd.notna(data_jug['Edad PHV'].values[0]):
+            e_phv = data_jug['Edad PHV'].values[0]
+            v_edad_phv = f"{e_phv:.2f}"
+            if e_phv < 13.5: v_etapa = "Temprano"
+            elif e_phv <= 14.5: v_etapa = "Normal"
+            else: v_etapa = "Tardío"
+        elif 'Edad Biológica' in data_jug.columns and pd.notna(data_jug['Edad Biológica'].values[0]):
             v_edad_phv = f"{data_jug['Edad Biológica'].values[0]:.2f}"
+            v_etapa = "--"
         else:
             v_edad_phv = "--"
+            v_etapa = "--"
             
-        v_etapa = "Normal" if data_jug['M.O'].values[0] >= 0 else "Tardía"
         v_alt = f"{data_jug['Altura de Pie '].values[0]:.1f}"
         v_peso = f"{data_jug['Peso'].values[0]:.2f}"
         grt = data_jug['Gr.T'].values[0]
-        v_ritmo = f"{grt:.2f}" if pd.notna(grt) else "Sin datos"
+        v_ritmo = f"{grt:.2f}" if pd.notna(grt) else "--"
         v_phv = data_jug['% PHV'].values[0] if pd.notna(data_jug['% PHV'].values[0]) else 0
         v_grt = grt if pd.notna(grt) else 0
     else:
@@ -303,42 +309,40 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     # =========================================================
     # ESTRATEGIA DE ENTRENAMIENTO EN PDF (Mitad inferior Pág 3)
     # =========================================================
-    pdf.set_y(150)
-    pdf.set_font(font_name, "", 20) # Tamaño reducido para que no se salga de los márgenes
+    pdf.set_y(155)
+    pdf.set_font(font_name, "", 22)
     pdf.set_text_color(15, 23, 42)
-    pdf.cell(0, 10, "ESTRATEGIA DE ENTRENAMIENTO PERSONALIZADA", ln=True, align="C")
-    pdf.ln(2)
+    pdf.cell(0, 10, "Estrategia de Entrenamiento Personalizada", ln=True, align="C")
+    pdf.ln(4)
 
     if not data_jug.empty:
         mo_val = data_jug['M.O'].values[0]
         grt_val = data_jug['Gr.T'].values[0]
 
-        # Lógica de Fases
         if mo_val < -1:
             fase = "PRE-PHV (Fase Pre-Puberal)"
-            foco_f = "Fuerza: Movimiento, estabilidad y mecanicas de aterrizaje.\nVelocidad: Agilidad multidireccional y reaccion.\nResistencia: Desarrollo aerobico ludico."
-            foco_t = "Alta capacidad de aprendizaje motor.\nFomentar la exploracion de posiciones."
-            riesgo = "Riesgo Bajo. Vulnerabilidad (apofisitis) iniciara >83% estatura adulta."
+            foco_f = "- Fuerza: Movimiento, estabilidad y mecanicas de aterrizaje.\n\n- Velocidad: Agilidad multidireccional y reaccion.\n\n- Resistencia: Desarrollo aerobico ludico."
+            foco_t = "- Alta capacidad de aprendizaje motor.\n\n- Fomentar la exploracion de diferentes posiciones."
+            riesgo = "Riesgo Bajo. La vulnerabilidad de crecimiento (apofisitis) iniciara al cruzar el 83% de la estatura adulta."
             c_fill = (209, 250, 229) 
             c_txt = (16, 185, 129)   
         elif -1 <= mo_val <= 1:
             fase = "CIRCA-PHV (Ventana del Estiron)"
-            foco_f = "Fuerza: Mantenimiento. Core. Cero cargas axiales.\nVelocidad: Foco en tecnica de carrera.\nPrevencion: Reduccion de impactos intensos."
-            foco_t = "Torpeza Adolescente: Paciencia con la regresion tecnica.\nPriorizar habilidades simples."
-            riesgo = "Riesgo MUY ALTO (apofisitis). Pico de riesgo al 91% estatura adulta."
+            foco_f = "- Fuerza: Mantenimiento. Core. Evitar cargas axiales.\n\n- Velocidad: Foco en tecnica de carrera.\n\n- Prevencion: Reduccion de impactos intensos."
+            foco_t = "- Torpeza Adolescente: Paciencia con la regresion tecnica.\n\n- Priorizar habilidades simples."
+            riesgo = "Riesgo MUY ALTO (apofisitis). El pico de riesgo ocurre al 91% de la estatura adulta."
             c_fill = (254, 243, 199) 
             c_txt = (217, 119, 6)    
         else:
             fase = "POST-PHV (Fase de Maduracion Final)"
-            foco_f = "Fuerza: Optimo para hipertrofia. Potencia estructural.\nVelocidad: Sprints intensivos.\nResistencia: Trabajo intervalado (HIIT)."
-            foco_t = "Estabilizacion de palancas. Coordinacion fina recuperada.\nEspecializacion tactica posicional."
+            foco_f = "- Fuerza: Optimo para hipertrofia. Potencia estructural.\n\n- Velocidad: Sprints intensivos.\n\n- Resistencia: Trabajo intervalado (HIIT)."
+            foco_t = "- Estabilizacion de palancas. Coordinacion fina recuperada.\n\n- Especializacion tactica posicional."
             riesgo = "Riesgo muscular adulto. Foco en asimetrias articulares."
             c_fill = (219, 234, 254) 
             c_txt = (37, 99, 235)    
 
-        # Alertas de Crecimiento Científicas
         if pd.isna(grt_val):
-            alerta = "TASA DE CRECIMIENTO: Faltan datos. No asumir estabilidad: medir en 3-4 meses."
+            alerta = "TASA DE CRECIMIENTO: Faltan datos previos. No asumir estabilidad: prioridad agendar medicion en 3-4 meses."
             a_fill = (241, 245, 249)
             a_txt = (71, 85, 105)
         elif grt_val >= 7.2:
@@ -354,25 +358,26 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             a_fill = (209, 250, 229)
             a_txt = (16, 185, 129)
 
-        # Dibujar Bloques con Multi Cell para asegurar Wrapping y que el fondo cubra todo
+        # Cajas de Color
         pdf.set_fill_color(*c_fill)
         pdf.set_text_color(*c_txt)
-        pdf.set_font(font_name, "", 14)
-        pdf.multi_cell(0, 8, f"ESTATUS: {fase}", border=0, fill=True, align="C")
+        pdf.set_font(font_name, "", 16)
+        pdf.cell(0, 10, f"ESTATUS: {fase}", border=0, ln=True, fill=True, align="C")
         pdf.ln(1)
 
         pdf.set_fill_color(*a_fill)
         pdf.set_text_color(*a_txt)
-        pdf.multi_cell(0, 8, f"{alerta}", border=0, fill=True, align="C")
-        pdf.ln(3)
-
-        # Perfil de Riesgo
         pdf.set_font(font_name, "", 14)
-        pdf.set_text_color(71, 85, 105)
-        pdf.multi_cell(0, 8, f"Perfil de Riesgo: {riesgo}", border=0, fill=False, align="C")
+        pdf.multi_cell(0, 8, f"{alerta}", border=0, fill=True, align="C")
         pdf.ln(5)
 
-        # Dos Columnas
+        # Riesgo
+        pdf.set_font(font_name, "", 15)
+        pdf.set_text_color(71, 85, 105)
+        pdf.multi_cell(0, 6, f"Perfil de Riesgo: {riesgo}", border=0, align="C")
+        pdf.ln(8)
+
+        # Columnas Espaciadas y Limpias
         y_cols = pdf.get_y()
         
         pdf.set_xy(10, y_cols)
@@ -380,7 +385,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_text_color(15, 23, 42)
         pdf.cell(90, 8, "Foco Condicional", ln=0, align="C")
         pdf.set_xy(10, y_cols + 10)
-        pdf.set_font(font_name, "", 13)
+        pdf.set_font(font_name, "", 14)
         pdf.set_text_color(51, 65, 85)
         pdf.multi_cell(90, 7, foco_f, border=0, align="L")
         
@@ -389,7 +394,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_text_color(15, 23, 42)
         pdf.cell(95, 8, "Foco Tecnico-Tactico", ln=0, align="C")
         pdf.set_xy(105, y_cols + 10)
-        pdf.set_font(font_name, "", 13)
+        pdf.set_font(font_name, "", 14)
         pdf.set_text_color(51, 65, 85)
         pdf.multi_cell(95, 7, foco_t, border=0, align="L")
 
