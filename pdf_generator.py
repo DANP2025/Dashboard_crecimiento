@@ -174,9 +174,9 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         except: pass
 
     # =========================================================
-    # PÁGINA 2: MATRIZ PLANTEL
+    # PÁGINA 2: MONITOR DE MADURACIÓN
     # =========================================================
-    add_page_header("Matriz Plantel")
+    add_page_header("Monitor de Maduración")
     
     pdf.set_y(50)
     pdf.set_font(font_name, "", 14)
