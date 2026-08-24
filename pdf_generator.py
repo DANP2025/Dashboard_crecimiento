@@ -276,17 +276,17 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.ln(6)
             pdf.set_font(font_name, "", 18)
             pdf.set_text_color(15, 23, 42)
-            pdf.cell(0, 8, f"Proyeccion de Estatura Final: {pah_val:.1f} cm", ln=True, align="L")
+            pdf.cell(0, 8, f"Proyección de Estatura Final: {pah_val:.1f} cm", ln=True, align="L")
             pdf.ln(2)
             
-            # Bloque 50% Probabilidad (Fondo Celeste)
+            # Bloque 50% Probabilidad
             pdf.set_font(font_name, "", 14)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(30, 58, 138)
             pdf.cell(0, 8, f"  >> 50% Probabilidad: {pah_val-2.2:.1f} cm  -  {pah_val+2.2:.1f} cm", border=0, ln=True, fill=True, align="L")
             pdf.ln(1)
             
-            # Bloque 90% Probabilidad (Fondo Amarillo Claro)
+            # Bloque 90% Probabilidad
             pdf.set_fill_color(254, 243, 199)
             pdf.set_text_color(146, 64, 14)
             pdf.cell(0, 8, f"  >> 90% Probabilidad: {pah_val-5.3:.1f} cm  -  {pah_val+5.3:.1f} cm", border=0, ln=True, fill=True, align="L")
@@ -294,7 +294,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.ln(3)
             pdf.set_font(font_name, "", 11)
             pdf.set_text_color(100, 100, 100)
-            pdf.multi_cell(0, 5, "NOTA: La genetica define entre el 70% y el 85% de la altura final. El 15% al 30% restante dependera de factores ambientales controlables como la nutricion, la calidad del sueno y la prevencion de sobrecargas fisicas.", border=0, align="L")
+            pdf.multi_cell(0, 5, "NOTA: La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.", border=0, align="L")
             pdf.ln(5)
 
     df_plot = df_filtrado.dropna(subset=['M.O'])
@@ -347,43 +347,42 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         mo_val = data_jug['M.O'].values[0]
         grt_val = data_jug['Gr.T'].values[0]
 
-        # Textos con saltos simples (\n) para no desbordar la página
         if mo_val < -1:
             fase = "PRE-PHV (Fase Pre-Puberal)"
-            foco_f = "- Fuerza: Movimiento, estabilidad y mecanicas de aterrizaje.\n- Velocidad: Agilidad multidireccional y reaccion.\n- Resistencia: Desarrollo aerobico ludico."
-            foco_t = "- Alta capacidad de aprendizaje motor.\n- Fomentar la exploracion de diferentes posiciones."
-            riesgo = "Riesgo Bajo. La vulnerabilidad de crecimiento (apofisitis) iniciara al cruzar el 83% de la estatura adulta."
+            foco_f = "- Fuerza: Movimiento, estabilidad y mecánicas de aterrizaje.\n- Velocidad: Agilidad multidireccional y reacción.\n- Resistencia: Desarrollo aeróbico lúdico."
+            foco_t = "- Alta capacidad de aprendizaje motor.\n- Fomentar la exploración de diferentes posiciones."
+            riesgo = "Riesgo Bajo. La vulnerabilidad de crecimiento (apofisitis) iniciará al cruzar el 83% de la estatura adulta."
             c_fill = (209, 250, 229) 
             c_txt = (16, 185, 129)   
         elif -1 <= mo_val <= 1:
-            fase = "CIRCA-PHV (Ventana del Estiron)"
-            foco_f = "- Fuerza: Mantenimiento. Core. Evitar cargas axiales.\n- Velocidad: Foco en tecnica de carrera.\n- Prevencion: Reduccion de impactos intensos."
-            foco_t = "- Torpeza Adolescente: Paciencia con la regresion tecnica.\n- Priorizar habilidades simples."
+            fase = "CIRCA-PHV (Ventana del Estirón)"
+            foco_f = "- Fuerza: Mantenimiento. Core. Evitar cargas axiales.\n- Velocidad: Foco en técnica de carrera.\n- Prevención: Reducción de impactos intensos."
+            foco_t = "- Torpeza Adolescente: Paciencia con la regresión técnica.\n- Priorizar habilidades simples."
             riesgo = "Riesgo MUY ALTO (apofisitis). El pico de riesgo ocurre al 91% de la estatura adulta."
             c_fill = (254, 243, 199) 
             c_txt = (217, 119, 6)    
         else:
-            fase = "POST-PHV (Fase de Maduracion Final)"
-            foco_f = "- Fuerza: Optimo para hipertrofia. Potencia estructural.\n- Velocidad: Sprints intensivos.\n- Resistencia: Trabajo intervalado (HIIT)."
-            foco_t = "- Estabilizacion de palancas. Coordinacion fina recuperada.\n- Especializacion tactica posicional."
-            riesgo = "Riesgo muscular adulto. Foco en asimetrias articulares."
+            fase = "POST-PHV (Fase de Maduración Final)"
+            foco_f = "- Fuerza: Óptimo para hipertrofia. Potencia estructural.\n- Velocidad: Sprints intensivos.\n- Resistencia: Trabajo intervalado (HIIT)."
+            foco_t = "- Estabilización de palancas. Coordinación fina recuperada.\n- Especialización táctica posicional."
+            riesgo = "Riesgo muscular adulto. Foco en asimetrías articulares."
             c_fill = (219, 234, 254) 
             c_txt = (37, 99, 235)    
 
         if pd.isna(grt_val):
-            alerta = "TASA DE CRECIMIENTO: Faltan datos previos. No asumir estabilidad: agendar medicion en 3-4 meses."
+            alerta = "TASA DE CRECIMIENTO: Faltan datos previos. No asumir estabilidad: agendar medición en 3-4 meses."
             a_fill = (241, 245, 249)
             a_txt = (71, 85, 105)
         elif grt_val >= 7.2:
-            alerta = f"CRECIMIENTO ACELERADO ({grt_val:.1f} cm/ano): Estiron puberal intenso. Reducir impacto."
+            alerta = f"CRECIMIENTO ACELERADO ({grt_val:.1f} cm/año): Estirón puberal intenso. Reducir impacto."
             a_fill = (254, 226, 226)
             a_txt = (220, 38, 38)
         elif grt_val >= 5:
-            alerta = f"CRECIMIENTO MODERADO ({grt_val:.1f} cm/ano): Fase del estiron. Monitorear fatiga articular."
+            alerta = f"CRECIMIENTO MODERADO ({grt_val:.1f} cm/año): Fase del estirón. Monitorear fatiga articular."
             a_fill = (254, 243, 199)
             a_txt = (217, 119, 6)
         else:
-            alerta = f"CRECIMIENTO ESTABLE ({grt_val:.1f} cm/ano): Fase de meseta. Luz verde para cargas."
+            alerta = f"CRECIMIENTO ESTABLE ({grt_val:.1f} cm/año): Fase de meseta. Luz verde para cargas."
             a_fill = (209, 250, 229)
             a_txt = (16, 185, 129)
 
@@ -421,7 +420,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_xy(105, y_cols)
         pdf.set_font(font_name, "", 15)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(95, 6, "Foco Tecnico-Tactico", ln=0, align="C")
+        pdf.cell(95, 6, "Foco Técnico-Táctico", ln=0, align="C")
         pdf.set_xy(105, y_cols + 8)
         pdf.set_font(font_name, "", 11)
         pdf.set_text_color(51, 65, 85)
@@ -430,6 +429,6 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     else:
         pdf.set_font(font_name, "", 13)
         pdf.set_text_color(100, 100, 100)
-        pdf.cell(0, 10, "Seleccione un jugador especifico para ver las estrategias.", ln=True, align="C")
+        pdf.cell(0, 10, "Seleccione un jugador específico para ver las estrategias.", ln=True, align="C")
 
     return bytes(pdf.output())
