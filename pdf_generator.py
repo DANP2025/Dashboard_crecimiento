@@ -55,7 +55,6 @@ def safe_render_fig(fig):
 def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     
-    # Global Data Rounding to prevent floating point overflow in Plotly Annotations & Tooltips
     for col in ['M.O', 'Gr.T', '% PHV', 'Edad_Decimal', 'Edad PHV']:
         if col in df_filtrado.columns:
             df_filtrado[col] = df_filtrado[col].round(2)
@@ -132,26 +131,23 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.cell(55, 18, "", border=1, fill=True)
         pdf.set_xy(x, y+2)
         pdf.set_font(font_name, "", 22)
-        pdf.set_text_color(0,0,0)
+        pdf.set_text_color(15, 23, 42)
         pdf.cell(55, 8, str(value), align="C")
         pdf.set_xy(x, y+10)
         pdf.set_font(font_name, "", font_size)
         pdf.set_text_color(100, 100, 100)
         pdf.cell(55, 8, label, align="C")
-        pdf.set_text_color(0, 0, 0)
 
-    draw_kpi(15, 80, "EDAD CRONOLOGICA", v_edad)
+    draw_kpi(15, 80, "EDAD CRONOLÓGICA", v_edad)
     draw_kpi(77.5, 80, "EDAD PHV", v_edad_phv)
     draw_kpi(140, 80, "RITMO MADURATIVO", v_etapa)
     draw_kpi(15, 103, "TALLA (CM)", v_alt)
     draw_kpi(77.5, 103, "MASA CORPORAL", v_peso)
-    # FIX: Restaurado a texto completo. font_size=7.5 para que quepa perfectamente en los 55mm de ancho de la celda.
-    draw_kpi(140, 103, "VELOCIDAD DE CRECIMIENTO (CM/A\xd1O)", v_ritmo, font_size=7.5)
+    draw_kpi(140, 103, "VELOCIDAD DE CRECIMIENTO (CM/AÑO)", v_ritmo, font_size=7.5)
 
     color_phv = "#10B981" if v_phv < 85 else ("#F59E0B" if v_phv < 95 else "#EF4444")
     fig_g = go.Figure()
     fig_g.add_trace(go.Indicator(mode="gauge+number", value=v_phv, domain={'x': [0, 0.45], 'y': [0, 1]}, title={'text': "Estatus Madurativo<br>(%PAH)", 'font': {'size': 20, 'family': 'Agency FB'}}, gauge={'axis': {'range': [80, 100]}, 'bar': {'color': color_phv}}))
-    # FIX: Se ajustan los thresholds clínicos de la velocidad de crecimiento en el PDF a 7.2 cm/año
     fig_g.add_trace(go.Indicator(mode="gauge+number", value=v_grt, domain={'x': [0.55, 1], 'y': [0, 1]}, title={'text': "Velocidad de Crecimiento<br>(cm/año)", 'font': {'size': 20, 'family': 'Agency FB'}}, gauge={'axis': {'range': [0, 15]}, 'bar': {'color': "black"}, 'steps': [{'range': [0, 5], 'color': "#10B981"}, {'range': [5, 7.2], 'color': "#F59E0B"}, {'range': [7.2, 15], 'color': "#EF4444"}]}))
     fig_g.update_layout(width=900, height=350, margin=dict(l=60, r=60, t=80, b=30))
     
@@ -163,14 +159,14 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     df_hist_plot = df_historico[df_historico['Nombre y Apellido'] == jug_sel]
     if not df_hist_plot.empty:
         fig_hist = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie ', title="Cinética de Crecimiento vs. Edad Decimal")
-        fig_hist.update_traces(marker=dict(size=20, color='#1E3A8A'))
+        fig_hist.update_traces(marker=dict(size=20, color='#3B82F6'))
         fig_hist.update_layout(width=960, height=400, title_x=0.5, plot_bgcolor='white', margin=dict(l=60, r=50, t=50, b=60), font=dict(size=16, family='Agency FB'))
         fig_hist.update_xaxes(showgrid=True, gridcolor='#EFEFEF', title="Edad Cronológica (Años)")
         fig_hist.update_yaxes(showgrid=True, gridcolor='#EFEFEF', title="Talla (cm)")
         
         try:
             img_hist_bytes = safe_render_fig(fig_hist)
-            pdf.image(BytesIO(img_hist_bytes), x=10, y=200, w=190)
+            pdf.image(BytesIO(img_hist_bytes), x=10, y=205, w=190)
         except: pass
 
     # =========================================================
@@ -195,7 +191,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     pdf.cell(15, 6, "M.O", border=1, align="C", fill=True)
     pdf.cell(5, 6, "", border=0)
     pdf.cell(45, 6, "Nombre", border=1, fill=True)
-    pdf.cell(15, 6, "% PHA", border=1, align="C", fill=True) # FIX: % PHA
+    pdf.cell(15, 6, "% PHA", border=1, align="C", fill=True)
     pdf.cell(5, 6, "", border=0)
     pdf.cell(45, 6, "Nombre", border=1, fill=True)
     pdf.cell(15, 6, "Cm/Año", border=1, align="C", fill=True)
@@ -205,12 +201,10 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     df_t1 = df_filtrado.copy()
     df_t1['Abs_MO'] = df_t1['M.O'].abs()
     
-    # FIX: Extraemos exclusivamente 1 fila (la del jugador actual)
     top_phv = df_t1.sort_values('Abs_MO').head(1)[['Nombre y Apellido', 'M.O']]
     top_siguen = df_filtrado[df_filtrado['M.O'] < 0].sort_values('Nombre y Apellido').head(1)[['Nombre y Apellido', '% PHV']]
     top_crec = df_filtrado.sort_values('Gr.T', ascending=False).head(1)[['Nombre y Apellido', 'Gr.T']]
     
-    # FIX: Renderizamos solo 1 fila (range(1)) en lugar de las 10
     for i in range(1):
         n1 = str(top_phv.iloc[i,0])[:22] if i < len(top_phv) else ""
         val1 = top_phv.iloc[i,1] if i < len(top_phv) else np.nan
@@ -259,7 +253,6 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         if v3 != "":
             if val3 < 3: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
             elif val3 < 5: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
-            # FIX COLOR PDF: Cambiamos a 7.2 cm/año la alerta neuromúsuclar en tabla
             elif val3 < 7.2: pdf.set_fill_color(230, 126, 34); pdf.set_text_color(255,255,255)
             elif val3 < 9: pdf.set_fill_color(239, 68, 68); pdf.set_text_color(255,255,255)
             else: pdf.set_fill_color(142, 0, 0); pdf.set_text_color(255,255,255)
@@ -269,24 +262,21 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_fill_color(240, 240, 240); pdf.set_text_color(0, 0, 0)
         pdf.ln()
 
-    # Proyección de Estatura Final en PDF (Debajo de la tabla)
     if jug_sel != "Todos" and not data_jug.empty:
         pah_val = data_jug['Altura_Adulta_Predicha'].values[0]
         if pd.notna(pah_val):
-            pdf.ln(6)
+            pdf.ln(4)
             pdf.set_font(font_name, "", 18)
             pdf.set_text_color(15, 23, 42)
             pdf.cell(0, 8, f"Proyección de Estatura Final: {pah_val:.1f} cm", ln=True, align="L")
             pdf.ln(2)
             
-            # Bloque 50% Probabilidad
             pdf.set_font(font_name, "", 14)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(30, 58, 138)
             pdf.cell(0, 8, f"  >> 50% Probabilidad: {pah_val-2.2:.1f} cm  -  {pah_val+2.2:.1f} cm", border=0, ln=True, fill=True, align="L")
             pdf.ln(1)
             
-            # Bloque 90% Probabilidad
             pdf.set_fill_color(254, 243, 199)
             pdf.set_text_color(146, 64, 14)
             pdf.cell(0, 8, f"  >> 90% Probabilidad: {pah_val-5.3:.1f} cm  -  {pah_val+5.3:.1f} cm", border=0, ln=True, fill=True, align="L")
@@ -295,12 +285,12 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.set_font(font_name, "", 11)
             pdf.set_text_color(100, 100, 100)
             pdf.multi_cell(0, 5, "NOTA: La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.", border=0, align="L")
-            pdf.ln(5)
+            pdf.ln(3)
 
     df_plot = df_filtrado.dropna(subset=['M.O'])
     if not df_plot.empty:
         fig_g1 = px.scatter(df_plot, x='M.O', y='Gr.T', title="Matriz Bivariada: Cinética de Crecimiento vs. Tiempo al PHV")
-        fig_g1.update_traces(marker=dict(size=16, color='#3498DB', line=dict(width=1, color='white')))
+        fig_g1.update_traces(marker=dict(size=16, color='#3B82F6', line=dict(width=1, color='white')))
         fig_g1.add_hline(y=7, line_dash="dash", line_color="#EF4444", line_width=2)
         fig_g1.add_vline(x=0, line_dash="dash", line_color="#EF4444", line_width=2)
         fig_g1.update_layout(width=960, height=480, title_x=0.5, plot_bgcolor='white', margin=dict(l=60, r=50, t=50, b=60), font=dict(size=16, family='Agency FB'), xaxis_range=[-3, 3], yaxis_range=[0, 20])
@@ -309,7 +299,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         
         try:
             img_g1_bytes = safe_render_fig(fig_g1)
-            pdf.image(BytesIO(img_g1_bytes), x=10, y=120, w=190)
+            pdf.image(BytesIO(img_g1_bytes), x=10, y=128, w=190)
         except: pass
 
     # =========================================================
@@ -317,7 +307,6 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     # =========================================================
     add_page_header("Monitor de Maduración y Estrategia")
     
-    pdf.set_y(50)
     df_bar = df_filtrado.dropna(subset=['% PHV']).sort_values('Nombre y Apellido')
     if not df_bar.empty:
         y_max = max(105, df_bar['% PHV'].max() * 1.05)
@@ -331,13 +320,11 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         
         try:
             img_b_bytes = safe_render_fig(fig_b)
-            pdf.image(BytesIO(img_b_bytes), x=10, y=50, w=190)
+            pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
         except: pass
 
-    # =========================================================
-    # ESTRATEGIA DE ENTRENAMIENTO EN PDF (Mitad inferior Pág 3)
-    # =========================================================
-    pdf.set_y(145) # Subimos el bloque ligeramente para ganar espacio
+    # ESTRATEGIA DE ENTRENAMIENTO
+    pdf.set_y(135)
     pdf.set_font(font_name, "", 18)
     pdf.set_text_color(15, 23, 42)
     pdf.cell(0, 8, "Estrategia de Entrenamiento Personalizada", ln=True, align="C")
@@ -386,7 +373,6 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             a_fill = (209, 250, 229)
             a_txt = (16, 185, 129)
 
-        # Cajas de Color compactas
         pdf.set_fill_color(*c_fill)
         pdf.set_text_color(*c_txt)
         pdf.set_font(font_name, "", 13)
@@ -399,13 +385,11 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.multi_cell(0, 6, f"{alerta}", border=0, fill=True, align="C")
         pdf.ln(3)
 
-        # Riesgo
         pdf.set_font(font_name, "", 12)
         pdf.set_text_color(71, 85, 105)
         pdf.multi_cell(0, 5, f"Perfil de Riesgo: {riesgo}", border=0, align="C")
         pdf.ln(5)
 
-        # Columnas Espaciadas y Limpias
         y_cols = pdf.get_y()
         
         pdf.set_xy(10, y_cols)
