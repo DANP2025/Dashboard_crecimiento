@@ -1,16 +1,5 @@
-import sys
-import subprocess
 import os
 import urllib.request
-
-try:
-    import kaleido
-except ImportError:
-    try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "kaleido==0.2.1"])
-    except:
-        pass
-
 from fpdf import FPDF
 from io import BytesIO
 import requests
