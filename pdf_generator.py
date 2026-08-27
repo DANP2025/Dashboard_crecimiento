@@ -46,7 +46,7 @@ def safe_render_fig(fig):
         try:
             gc.collect()
             time.sleep(0.5) 
-            return fig.to_image(format="png", engine="kaleido", scale=1.5)
+            return fig.to_image(format="png", scale=1.5)
         except Exception as e:
             last_error = str(e)
             time.sleep(1.5)
