@@ -1,9 +1,9 @@
 streamlit
 pandas
 numpy
-plotly
+plotly==5.20.0
+kaleido==0.2.1
 fpdf2
 openpyxl
 requests
 Pillow
-kaleido>=1.0.0
