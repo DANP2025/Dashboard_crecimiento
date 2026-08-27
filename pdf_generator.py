@@ -154,7 +154,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     try:
         img_g_bytes = safe_render_fig(fig_g)
         pdf.image(BytesIO(img_g_bytes), x=10, y=128, w=190)
-    except: pass
+    except Exception as e:
+        print(f"Error renderizando fig_g: {e}")
 
     df_hist_plot = df_historico[df_historico['Nombre y Apellido'] == jug_sel]
     if not df_hist_plot.empty:
@@ -167,7 +168,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         try:
             img_hist_bytes = safe_render_fig(fig_hist)
             pdf.image(BytesIO(img_hist_bytes), x=10, y=205, w=190)
-        except: pass
+        except Exception as e:
+            print(f"Error renderizando fig_hist: {e}")
 
     # =========================================================
     # PÁGINA 2: MONITOR DE MADURACIÓN
@@ -300,7 +302,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         try:
             img_g1_bytes = safe_render_fig(fig_g1)
             pdf.image(BytesIO(img_g1_bytes), x=10, y=128, w=190)
-        except: pass
+        except Exception as e:
+            print(f"Error renderizando fig_g1: {e}")
 
     # =========================================================
     # PÁGINA 3: MONITOR DE MADURACIÓN Y ESTRATEGIA
@@ -321,7 +324,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         try:
             img_b_bytes = safe_render_fig(fig_b)
             pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
-        except: pass
+        except Exception as e:
+            print(f"Error renderizando fig_b: {e}")
 
     # ESTRATEGIA DE ENTRENAMIENTO
     pdf.set_y(135)
