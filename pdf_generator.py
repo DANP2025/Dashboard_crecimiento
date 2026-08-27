@@ -7,7 +7,7 @@ try:
     import kaleido
 except ImportError:
     try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "kaleido==0.1.0.post1"])
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "kaleido==0.2.1"])
     except:
         pass
 
