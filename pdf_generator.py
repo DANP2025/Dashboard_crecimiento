@@ -11,6 +11,7 @@ import plotly.io as pio
 import streamlit as st
 import time
 import gc
+import data_processor
 
 if not os.path.exists("Agency.ttf"):
     try:
@@ -42,6 +43,9 @@ def safe_render_fig(fig):
     raise Exception(f"Kaleido Error: {last_error}")
 
 def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
+    data_jug = data_jug.copy()
+    df_filtrado = df_filtrado.copy()
+    df_historico = df_historico.copy()
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     
     for col in ['M.O', 'Gr.T', '% PHV', 'Edad_Decimal', 'Edad PHV']:
@@ -53,10 +57,13 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             df_historico[col] = df_historico[col].round(2)
             
     if os.path.exists("Agency.ttf"):
-        pdf.add_font("Agency", "", "Agency.ttf", uni=True)
+        pdf.add_font("Agency", "", "Agency.ttf")
         font_name = "Agency"
     else:
         font_name = "Arial"
+
+    def latin1_safe(text):
+        return str(text).encode("latin-1", errors="replace").decode("latin-1")
     
     def add_page_header(title):
         pdf.add_page()
@@ -80,9 +87,9 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     url_foto = data_jug['URLFOTO'].values[0] if 'URLFOTO' in data_jug.columns and not data_jug.empty else None
     if pd.notna(url_foto):
         try:
-            res = requests.get(url_foto, timeout=5)
-            if res.status_code == 200:
-                pdf.image(BytesIO(res.content), x=90, y=42, w=30) 
+            photo_bytes = data_processor.get_image_bytes(url_foto)
+            if photo_bytes:
+                pdf.image(BytesIO(photo_bytes.getvalue()), x=90, y=42, w=30)
         except:
             pass
 
@@ -104,7 +111,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             v_edad_phv = "--"
             v_etapa = "--"
             
-        v_alt = f"{data_jug['Altura de Pie '].values[0]:.1f}"
+        alt_val = data_jug['Altura de Pie'].values[0]
+        v_alt = f"{alt_val:.1f}" if pd.notna(alt_val) else "--"
         v_peso = f"{data_jug['Peso'].values[0]:.2f}"
         grt = data_jug['Gr.T'].values[0]
         v_ritmo = f"{grt:.2f}" if pd.notna(grt) else "--"
@@ -137,28 +145,28 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     color_phv = "#10B981" if v_phv < 85 else ("#F59E0B" if v_phv < 95 else "#EF4444")
     fig_g = go.Figure()
     fig_g.add_trace(go.Indicator(mode="gauge+number", value=v_phv, domain={'x': [0, 0.45], 'y': [0, 1]}, title={'text': "Estatus Madurativo<br>(%PAH)", 'font': {'size': 20, 'family': 'Agency FB'}}, gauge={'axis': {'range': [80, 100]}, 'bar': {'color': color_phv}}))
-    fig_g.add_trace(go.Indicator(mode="gauge+number", value=v_grt, domain={'x': [0.55, 1], 'y': [0, 1]}, title={'text': "Velocidad de Crecimiento<br>(cm/año)", 'font': {'size': 20, 'family': 'Agency FB'}}, gauge={'axis': {'range': [0, 15]}, 'bar': {'color': "black"}, 'steps': [{'range': [0, 5], 'color': "#10B981"}, {'range': [5, 7.2], 'color': "#F59E0B"}, {'range': [7.2, 15], 'color': "#EF4444"}]}))
+    grt_mode = "gauge" if pd.isna(grt) else "gauge+number"
+    grt_needle_color = "rgba(0,0,0,0)" if pd.isna(grt) else "black"
+    fig_g.add_trace(go.Indicator(mode=grt_mode, value=v_grt, number={'font': {'size': 20, 'family': 'Agency FB'}} if pd.notna(grt) else None, domain={'x': [0.55, 1], 'y': [0, 1]}, title={'text': "Velocidad de Crecimiento<br>(cm/año)", 'font': {'size': 20, 'family': 'Agency FB'}}, gauge={'axis': {'range': [0, 15]}, 'bar': {'color': grt_needle_color}, 'steps': [{'range': [0, 5], 'color': "#10B981"}, {'range': [5, 7.2], 'color': "#F59E0B"}, {'range': [7.2, 15], 'color': "#EF4444"}]}))
     fig_g.update_layout(width=900, height=350, margin=dict(l=60, r=60, t=80, b=30))
     
-    try:
-        img_g_bytes = safe_render_fig(fig_g)
-        pdf.image(BytesIO(img_g_bytes), x=10, y=128, w=190)
-    except Exception as e:
-        st.error(f"Error renderizando fig_g: {e}")
+    img_g_bytes = safe_render_fig(fig_g)
+    pdf.image(BytesIO(img_g_bytes), x=10, y=128, w=190)
 
-    df_hist_plot = df_historico[df_historico['Nombre y Apellido'] == jug_sel]
+    if 'DNI' in data_jug.columns:
+        selected_dni = data_jug['DNI'].iloc[0]
+        df_hist_plot = df_historico[df_historico['DNI'].astype(str) == str(selected_dni)]
+    else:
+        df_hist_plot = df_historico[df_historico['Nombre y Apellido'] == jug_sel]
     if not df_hist_plot.empty:
-        fig_hist = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie ', title="Cinética de Crecimiento vs. Edad Decimal")
+        fig_hist = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie', title="Cinética de Crecimiento vs. Edad Cronológica")
         fig_hist.update_traces(marker=dict(size=20, color='#3B82F6'))
         fig_hist.update_layout(width=960, height=400, title_x=0.5, plot_bgcolor='white', margin=dict(l=60, r=50, t=50, b=60), font=dict(size=16, family='Agency FB'))
         fig_hist.update_xaxes(showgrid=True, gridcolor='#EFEFEF', title="Edad Cronológica (Años)")
         fig_hist.update_yaxes(showgrid=True, gridcolor='#EFEFEF', title="Talla (cm)")
         
-        try:
-            img_hist_bytes = safe_render_fig(fig_hist)
-            pdf.image(BytesIO(img_hist_bytes), x=10, y=205, w=190)
-        except Exception as e:
-            st.error(f"Error renderizando fig_hist: {e}")
+        img_hist_bytes = safe_render_fig(fig_hist)
+        pdf.image(BytesIO(img_hist_bytes), x=10, y=205, w=190)
 
     # =========================================================
     # PÁGINA 2: MONITOR DE MADURACIÓN
@@ -282,17 +290,18 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     if not df_plot.empty:
         fig_g1 = px.scatter(df_plot, x='M.O', y='Gr.T', title="Matriz Bivariada: Cinética de Crecimiento vs. Tiempo al PHV")
         fig_g1.update_traces(marker=dict(size=16, color='#3B82F6', line=dict(width=1, color='white')))
-        fig_g1.add_hline(y=7, line_dash="dash", line_color="#EF4444", line_width=2)
+        fig_g1.add_hline(y=7.2, line_dash="dash", line_color="#EF4444", line_width=2)
         fig_g1.add_vline(x=0, line_dash="dash", line_color="#EF4444", line_width=2)
         fig_g1.update_layout(width=960, height=480, title_x=0.5, plot_bgcolor='white', margin=dict(l=60, r=50, t=50, b=60), font=dict(size=16, family='Agency FB'), xaxis_range=[-3, 3], yaxis_range=[0, 20])
         fig_g1.update_xaxes(showgrid=True, gridcolor='#EFEFEF', title="Tiempo al PHV (Años)")
         fig_g1.update_yaxes(showgrid=True, gridcolor='#EFEFEF', title="Velocidad de Crecimiento (cm/año)")
         
-        try:
-            img_g1_bytes = safe_render_fig(fig_g1)
-            pdf.image(BytesIO(img_g1_bytes), x=10, y=128, w=190)
-        except Exception as e:
-            st.error(f"Error renderizando fig_g1: {e}")
+        img_g1_bytes = safe_render_fig(fig_g1)
+        y_pos = max(128, pdf.get_y() + 4)
+        if y_pos + 90 > 297:
+            add_page_header("Monitor de Maduración")
+            y_pos = pdf.get_y()
+        pdf.image(BytesIO(img_g1_bytes), x=10, y=y_pos, w=190)
 
     # =========================================================
     # PÁGINA 3: MONITOR DE MADURACIÓN Y ESTRATEGIA
@@ -310,11 +319,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         fig_b.update_layout(width=960, height=400, title_x=0.5, plot_bgcolor='white', yaxis_range=[60, y_max], margin=dict(l=60, r=50, t=50, b=80), font=dict(size=16, family='Agency FB'))
         fig_b.update_yaxes(title_text="% PHA", title_font=dict(size=20, weight='bold'))
         
-        try:
-            img_b_bytes = safe_render_fig(fig_b)
-            pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
-        except Exception as e:
-            st.error(f"Error renderizando fig_b: {e}")
+        img_b_bytes = safe_render_fig(fig_b)
+        pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
 
     # ESTRATEGIA DE ENTRENAMIENTO
     pdf.set_y(135)
@@ -327,7 +333,14 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         mo_val = data_jug['M.O'].values[0]
         grt_val = data_jug['Gr.T'].values[0]
 
-        if mo_val < -1:
+        if pd.isna(mo_val):
+            fase = "DATOS INSUFICIENTES"
+            foco_f = "No se prescribe entrenamiento específico hasta contar con Maturity Offset válido."
+            foco_t = "Agendar nueva evaluación antropométrica completa."
+            riesgo = "No clasificar fase biológica ni riesgo de maduración con datos insuficientes."
+            c_fill = (241, 245, 249)
+            c_txt = (71, 85, 105)
+        elif mo_val < -1:
             fase = "PRE-PHV (Fase Pre-Puberal)"
             foco_f = "- Fuerza: Movimiento, estabilidad y mecánicas de aterrizaje.\n- Velocidad: Agilidad multidireccional y reacción.\n- Resistencia: Desarrollo aeróbico lúdico."
             foco_t = "- Alta capacidad de aprendizaje motor.\n- Fomentar la exploración de diferentes posiciones."

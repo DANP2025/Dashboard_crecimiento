@@ -135,10 +135,23 @@ if not df_latest.empty:
     with col_f3: cat_sel = st.selectbox("CATEGORÍA", ["Todos"] + sorted(df_base['Categoria'].dropna().unique()))
     if cat_sel != "Todos": df_base = df_base[df_base['Categoria'] == cat_sel]
 
-    with col_f4: jug_sel = st.selectbox("JUGADOR", ["Todos"] + sorted(df_base['Nombre y Apellido'].dropna().unique()))
+    jug_rows = df_base[['Nombre y Apellido', 'DNI']].dropna(subset=['Nombre y Apellido']).drop_duplicates()
+    jug_labels = []
+    jug_to_dni = {}
+    for _, row in jug_rows.sort_values(['Nombre y Apellido', 'DNI']).iterrows():
+        name = str(row['Nombre y Apellido'])
+        dni = str(row['DNI'])
+        label = f"{name} — DNI {dni}" if jug_rows['Nombre y Apellido'].eq(name).sum() > 1 else name
+        jug_labels.append(label)
+        jug_to_dni[label] = dni
+
+    with col_f4: jug_sel = st.selectbox("JUGADOR", ["Todos"] + jug_labels)
 
     df_filtrado = df_base.copy()
-    if jug_sel != "Todos": df_filtrado = df_filtrado[df_filtrado['Nombre y Apellido'] == jug_sel]
+    selected_dni = None
+    if jug_sel != "Todos":
+        selected_dni = jug_to_dni[jug_sel]
+        df_filtrado = df_filtrado[df_filtrado['DNI'].astype(str) == str(selected_dni)]
 
     # =========================================================
     # FIX: REDONDEO GLOBAL PARA EVITAR DECIMALES INFINITOS EN TOOLTIPS
@@ -149,7 +162,7 @@ if not df_latest.empty:
 
     data_jug = pd.DataFrame()
     if jug_sel != "Todos":
-        data_jug = df_filtrado[df_filtrado['Nombre y Apellido'] == jug_sel]
+        data_jug = df_filtrado[df_filtrado['DNI'].astype(str) == str(selected_dni)]
         if not data_jug.empty:
             img_bytes = None
             if 'URLFOTO' in data_jug.columns and pd.notna(data_jug['URLFOTO'].values[0]):
@@ -190,9 +203,18 @@ if not df_latest.empty:
                 if not st.session_state['pdf_ready']:
                     if st.button("⚙️ Generar reporte", use_container_width=True):
                         with st.spinner("Generando reporte..."):
-                            st.session_state['pdf_bytes'] = create_pdf(jug_sel, data_jug, df_filtrado, df_historico)
-                            st.session_state['pdf_ready'] = True
-                            st.rerun()
+                            try:
+                                pdf_bytes = create_pdf(jug_sel, data_jug, df_filtrado, df_historico)
+                                if isinstance(pdf_bytes, (bytes, bytearray)) and len(pdf_bytes) > 4:
+                                    st.session_state['pdf_bytes'] = bytes(pdf_bytes)
+                                    st.session_state['pdf_ready'] = True
+                                    st.rerun()
+                                else:
+                                    st.session_state['pdf_ready'] = False
+                                    st.error("No se pudo generar un PDF válido. Revise los datos y vuelva a intentarlo.")
+                            except Exception as exc:
+                                st.session_state['pdf_ready'] = False
+                                st.error(f"Error renderizando el PDF: {exc}")
                 else:
                     st.download_button("📥 Descargar reporte", data=st.session_state['pdf_bytes'], file_name=f"Reporte_{jug_sel}.pdf", mime='application/pdf', use_container_width=True)
 
@@ -231,7 +253,7 @@ if not df_latest.empty:
                 'Nombre y Apellido': 'Nombre y\nApellido',
                 'Edad_Decimal': 'Edad', 
                 'Edad PHV': 'Edad\nPHV',
-                'Altura de Pie ': 'Altura\nActual (cm)', 
+                'Altura de Pie': 'Altura\nActual (cm)',
                 'Altura_Adulta_Predicha': 'Altura Adulta\nPredicha (cm)',
                 'Gr.T': 'Velocidad de\nCrecimiento\n(Δ cm/año)',
                 'M.O': 'Maturity Offset\n(Años al PHV)'
@@ -298,18 +320,20 @@ if not df_latest.empty:
                 """, unsafe_allow_html=True)
 
         st.markdown("<hr>", unsafe_allow_html=True)
-        st.markdown(f"<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Cinética de Crecimiento vs. Años al PHV</h3>", unsafe_allow_html=True)
+        st.markdown(f"<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Cinética de Crecimiento vs. Tiempo al PHV</h3>", unsafe_allow_html=True)
         
         df_plot = df_filtrado.dropna(subset=['M.O']) 
         if not df_plot.empty:
             fig = px.scatter(df_plot, x='M.O', y='Gr.T', hover_name='Nombre y Apellido', hover_data={'Iniciales': True, 'M.O': ':.2f', 'Gr.T': ':.2f', 'Decision_Entrenamiento': True}, labels={'M.O': 'Tiempo al PHV (Años)', 'Gr.T': 'Velocidad de Crecimiento (cm/año)'})
             fig.update_traces(marker=dict(size=18, color='#3498DB', line=dict(width=2, color='white')))
-            fig.add_hline(y=7, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
+            fig.add_hline(y=7.2, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
             fig.add_vline(x=0, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
             fig.update_layout(xaxis_range=[-3, 3], yaxis_range=[0, 20], plot_bgcolor='white', height=600, margin=dict(t=30, b=30), font=plotly_font_config, hoverlabel=plotly_hover_config)
             fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='#EFEFEF', zeroline=False, title_font=dict(size=22, weight='bold'), title_text="Tiempo al PHV (Años)", hoverformat=".2f")
             fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='#EFEFEF', zeroline=False, title_font=dict(size=22, weight='bold'), title_text="Velocidad de Crecimiento (cm/año)", hoverformat=".2f")
             st.plotly_chart(fig, use_container_width=True)
+        elif not df_filtrado.empty and df_filtrado['Gr.T'].isna().all():
+            st.info("Velocidad de crecimiento no disponible: se necesita al menos una medición previa separada por ≥0.25 años (aprox. 3 meses).")
 
     # ==========================================
     # TAB 2: PERFIL INDIVIDUAL
@@ -317,10 +341,11 @@ if not df_latest.empty:
     with tab_perf:
         st.markdown("<br>", unsafe_allow_html=True)
         if not data_jug.empty:
-            v_edad = f"{data_jug['Edad_Decimal'].values[0]:.2f}"
-            v_edad_phv = f"{data_jug['Edad PHV'].values[0]:.2f}"
-            
+            edad_val = data_jug['Edad_Decimal'].values[0]
             edad_phv_val = data_jug['Edad PHV'].values[0] if 'Edad PHV' in data_jug.columns else np.nan
+            v_edad = f"{edad_val:.2f}" if pd.notna(edad_val) else "--"
+            v_edad_phv = f"{edad_phv_val:.2f}" if pd.notna(edad_phv_val) else "--"
+
             if pd.isna(edad_phv_val):
                 v_etapa = "--"
             elif edad_phv_val < 13.5:
@@ -330,8 +355,10 @@ if not df_latest.empty:
             else:
                 v_etapa = "Tardío"
                 
-            v_alt = f"{data_jug['Altura de Pie '].values[0]:.1f}"
-            v_peso = f"{data_jug['Peso'].values[0]:.2f}"
+            alt_val = data_jug['Altura de Pie'].values[0]
+            peso_val = data_jug['Peso'].values[0]
+            v_alt = f"{alt_val:.1f}" if pd.notna(alt_val) else "--"
+            v_peso = f"{peso_val:.2f}" if pd.notna(peso_val) else "--"
             grt = data_jug['Gr.T'].values[0]
             v_ritmo = f"{grt:.2f}" if pd.notna(grt) else "--"
             v_phv = data_jug['% PHV'].values[0] if not pd.isna(data_jug['% PHV'].values[0]) else 0
@@ -370,9 +397,13 @@ if not df_latest.empty:
                 fig2.update_layout(height=320, margin=dict(l=40, r=40, t=90, b=20), font=plotly_font_config)
                 st.plotly_chart(fig2, use_container_width=True)
 
-        st.markdown("<h3 style='text-align: center; color: #0F172A; margin-top: 30px; font-weight: 800; font-size: 2.2rem;'>Cinética de Crecimiento vs. Años al PHV</h3>", unsafe_allow_html=True)
-        df_hist_plot = df_historico.dropna(subset=['Edad_Decimal', 'Altura de Pie ']).copy()
-        if jug_sel != "Todos": df_hist_plot = df_hist_plot[df_hist_plot['Nombre y Apellido'] == jug_sel]
+        st.markdown("<h3 style='text-align: center; color: #0F172A; margin-top: 30px; font-weight: 800; font-size: 2.2rem;'>Cinética de Crecimiento vs. Edad Cronológica</h3>", unsafe_allow_html=True)
+        df_hist_plot = df_historico.dropna(subset=['Edad_Decimal', 'Altura de Pie']).copy()
+        if jug_sel != "Todos":
+            df_hist_plot = df_hist_plot[df_hist_plot['DNI'].astype(str) == str(selected_dni)]
+        else:
+            if pos_sel != "Todos": df_hist_plot = df_hist_plot[df_hist_plot['Posicion'] == pos_sel]
+            if cat_sel != "Todos": df_hist_plot = df_hist_plot[df_hist_plot['Categoria'] == cat_sel]
         def clasificar_etapa(e_phv):
             if pd.isna(e_phv): return '--'
             if e_phv < 13.5: return 'Temprano'
@@ -380,7 +411,7 @@ if not df_latest.empty:
             return 'Tardío'
             
         df_hist_plot['Etapa'] = df_hist_plot['Edad PHV'].apply(clasificar_etapa)
-        fig3 = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie ', color='Etapa', color_discrete_map={'Temprano': '#EF4444', 'Normal': '#10B981', 'Tardío': '#F59E0B'}, hover_name='Nombre y Apellido', labels={'Edad_Decimal': 'Edad Cronológica (Años)', 'Altura de Pie ': 'Talla (cm)'})
+        fig3 = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie', color='Etapa', color_discrete_map={'Temprano': '#EF4444', 'Normal': '#10B981', 'Tardío': '#F59E0B'}, hover_name='Nombre y Apellido', labels={'Edad_Decimal': 'Edad Cronológica (Años)', 'Altura de Pie': 'Talla (cm)'})
         fig3.update_traces(marker=dict(size=18, line=dict(width=2, color='white')))
         fig3.update_layout(plot_bgcolor='white', height=500, margin=dict(t=30, b=30), legend_title_text='Ritmo Madurativo', legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=22)), font=plotly_font_config, hoverlabel=plotly_hover_config)
         fig3.update_xaxes(showgrid=True, gridcolor='#EFEFEF', title_font=dict(size=22, weight='bold'), hoverformat=".2f")
@@ -403,7 +434,7 @@ if not df_latest.empty:
             if pd.isna(val): return ''
             if val < 3: return 'background-color: #10B981; color: black; font-weight:bold;'
             if val < 5: return 'background-color: #F59E0B; color: black; font-weight:bold;'
-            if val < 7: return 'background-color: #E67E22; color: white; font-weight:bold;'
+            if val < 7.2: return 'background-color: #E67E22; color: white; font-weight:bold;'
             if val < 9: return 'background-color: #EF4444; color: white; font-weight:bold;'
             return 'background-color: #8E0000; color: white; font-weight:bold;'
         def color_phv_table(val):
@@ -453,13 +484,14 @@ if not df_latest.empty:
         if not df_plot2.empty:
             fig_c = px.scatter(df_plot2, x='M.O', y='Gr.T', hover_name='Nombre y Apellido', hover_data={'Iniciales': True, 'M.O': ':.2f', 'Gr.T': ':.2f', 'Decision_Entrenamiento': True}, labels={'M.O': 'Tiempo al PHV (Años)', 'Gr.T': 'Velocidad de Crecimiento (cm/año)'})
             fig_c.update_traces(marker=dict(size=16, color='#95A5A6', line=dict(width=1, color='white')))
-            fig_c.add_hline(y=7, line_dash="dash", line_color="#EF4444", line_width=2)
+            fig_c.add_hline(y=7.2, line_dash="dash", line_color="#EF4444", line_width=2)
             fig_c.add_vline(x=0, line_dash="dash", line_color="#EF4444", line_width=2)
-            if jug_sel != "Todos" and not data_jug.empty: fig_c.add_scatter(x=data_jug['M.O'], y=data_jug['Gr.T'], mode='markers', marker=dict(size=25, color='#F59E0B', symbol='star', line=dict(width=2, color='black')), name=jug_sel)
             fig_c.update_layout(xaxis_range=[-3, 3], yaxis_range=[0, 20], plot_bgcolor='white', height=550, font=plotly_font_config, hoverlabel=plotly_hover_config)
             fig_c.update_xaxes(showgrid=True, gridwidth=1, gridcolor='#EFEFEF', zeroline=False, title_text="Tiempo al PHV (Años)", title_font=dict(size=20, weight='bold'), hoverformat=".2f")
             fig_c.update_yaxes(showgrid=True, gridwidth=1, gridcolor='#EFEFEF', zeroline=False, title_text="Velocidad de Crecimiento (Δ cm/año)", title_font=dict(size=20, weight='bold'), hoverformat=".2f")
             st.plotly_chart(fig_c, use_container_width=True)
+        elif not df_filtrado.empty and df_filtrado['Gr.T'].isna().all():
+            st.info("Velocidad de crecimiento no disponible: se necesita al menos una medición previa separada por ≥0.25 años (aprox. 3 meses).")
 
     # ==========================================
     # TAB 4: ESTRATEGIA DE ENTRENAMIENTO
@@ -479,7 +511,13 @@ if not df_latest.empty:
             grt_val = data_jug['Gr.T'].values[0]
             
             # Lógica de Fases
-            if mo_val < -1:
+            if pd.isna(mo_val):
+                fase = "DATOS INSUFICIENTES"
+                color_fase = "#64748B"
+                foco_fisico = "<ul><li>No se prescribe entrenamiento específico hasta contar con Maturity Offset válido.</li></ul>"
+                foco_tec = "<ul><li>Agendar nueva evaluación antropométrica completa.</li></ul>"
+                riesgo = "No clasificar fase biológica ni riesgo de maduración con datos insuficientes."
+            elif mo_val < -1:
                 fase = "PRE-PHV (Fase Pre-Puberal)"
                 color_fase = "#10B981" 
                 foco_fisico = "<ul><li><b>Fuerza:</b> Dominio del peso corporal, estabilidad central y <b>mecánicas de aterrizaje</b> (preparación para el estirón).</li><li><b>Velocidad:</b> Agilidad multidireccional y reacción (neural).</li><li><b>Resistencia:</b> Juegos reducidos, desarrollo aeróbico lúdico.</li></ul>"
@@ -508,10 +546,13 @@ if not df_latest.empty:
             else:
                 alerta_carga = f"<span style='color: #10B981; font-weight: 800;'>✅ CRECIMIENTO ESTABLE ({grt_val:.1f} cm/año):</span> Fase de meseta. Luz verde para cargas progresivas de fuerza."
 
+            mo_text = "--" if pd.isna(mo_val) else f"{mo_val:.2f}"
+            phv_text = "--" if pd.isna(phv_pct) else f"{phv_pct:.1f}%"
+
             st.markdown(f"""
             <div style="background-color: {color_fase}20; border-left: 8px solid {color_fase}; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                 <h3 style="color: {color_fase}; font-size: 2.2rem; font-weight: 900; margin-top: 0; margin-bottom: 5px;">ESTATUS BIOLÓGICO: {fase}</h3>
-                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 0;"><b>Maturity Offset:</b> {mo_val:.2f} años al PHV | <b>Estatura Adulta Predicha:</b> {phv_pct:.1f}%</p>
+                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 0;"><b>Maturity Offset:</b> {mo_text} años al PHV | <b>Estatura Adulta Predicha:</b> {phv_text}</p>
             </div>
             
             <div style="background-color: #F8F9FA; border: 1px solid #E2E8F0; padding: 20px; border-radius: 10px; margin-bottom: 25px;">

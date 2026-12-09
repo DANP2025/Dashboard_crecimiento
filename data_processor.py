@@ -5,7 +5,43 @@ import re
 import requests
 from io import BytesIO
 
-st.cache_data.clear()
+
+def normalize_num_series(series):
+    s = series.astype(str).str.strip().str.replace(',', '.', regex=False)
+    s = s.str.replace('\u2212', '-', regex=False).str.replace('\u2013', '-', regex=False).str.replace('\u2014', '-', regex=False)
+    s = s.str.replace(r'[^0-9.-]', '', regex=True)
+    return pd.to_numeric(s, errors='coerce')
+
+
+def normalize_dni(value):
+    if pd.isna(value):
+        return np.nan
+    dni = str(value).strip()
+    dni = re.sub(r'\.0$', '', dni, flags=re.IGNORECASE)
+    dni = re.sub(r'[\.\-\s]', '', dni)
+    dni = dni.strip()
+    return dni if dni and dni.lower() not in ('nan', 'none') else np.nan
+
+
+def calculate_growth(group):
+    result = pd.Series(np.nan, index=group.index, dtype='float64')
+    ages = group['Edad_Decimal']
+    heights = group['Altura de Pie']
+    for i in range(len(group)):
+        if pd.isna(ages.iloc[i]) or pd.isna(heights.iloc[i]):
+            continue
+        candidates = [j for j in range(i) if pd.notna(ages.iloc[j]) and pd.notna(heights.iloc[j]) and (ages.iloc[i] - ages.iloc[j]) >= 0.25]
+        if not candidates:
+            continue
+        j = candidates[-1]
+        delta_height = heights.iloc[i] - heights.iloc[j]
+        delta_age = ages.iloc[i] - ages.iloc[j]
+        if -0.5 <= delta_height <= 0:
+            delta_height = 0.0
+        if delta_height < -0.5:
+            continue
+        result.iloc[i] = delta_height / delta_age
+    return result
 
 @st.cache_data(ttl=3600)
 def get_image_bytes(url):
@@ -41,7 +77,15 @@ def load_data_v26():
             st.error("Error descargando Datos.")
             st.stop()
         df = pd.read_csv(BytesIO(res_datos.content))
+        df.columns = df.columns.str.strip()
         df = df.dropna(subset=['Nombre y Apellido', 'Fecha de Evaluacion'], how='all')
+
+        if 'DNI' in df.columns:
+            df['DNI'] = df['DNI'].apply(normalize_dni)
+            df = df[df['DNI'].notna()].copy()
+        if 'Sexo' in df.columns:
+            df['Sexo'] = df['Sexo'].astype(str).str.strip().str.upper()
+            df['Sexo'] = df['Sexo'].replace({'MASCULINO': 'M', 'FEMENINO': 'F', 'NAN': np.nan, 'NONE': np.nan})
 
         # --- 2. INTERCEPTOS ---
         res_int = requests.get(url_interceptos, headers=headers, timeout=15)
@@ -58,8 +102,8 @@ def load_data_v26():
                 break
                 
         df_int = df_int_raw.copy()
-        df_int.columns = df_int.iloc[header_idx]
-        df_int = df_int.iloc[header_idx+1:].reset_index(drop=True)
+        df_int.columns = df_int.iloc[header_idx].astype(str).str.strip()
+        df_int = df_int.loc[:, ~df_int.columns.duplicated()].iloc[header_idx+1:].reset_index(drop=True)
 
         cols = df_int.columns.astype(str).str.lower()
         col_edad = df_int.columns[cols.str.contains('edad|age')][0] if any(cols.str.contains('edad|age')) else df_int.columns[0]
@@ -72,9 +116,7 @@ def load_data_v26():
         df_int.columns = ['Edad_Anios', 'B0', 'B1', 'B2', 'B3']
 
         for c in df_int.columns:
-            s = df_int[c].astype(str).str.strip().str.replace(',', '.')
-            s = s.str.replace(r'[^\d\.-]', '', regex=True)
-            df_int[c] = pd.to_numeric(s, errors='coerce')
+            df_int[c] = normalize_num_series(df_int[c])
 
         df_int = df_int.dropna(subset=['Edad_Anios'])
         df_int['Key_Edad'] = df_int['Edad_Anios'].apply(lambda x: f"{float(x):.1f}")
@@ -83,11 +125,14 @@ def load_data_v26():
         st.error(f"Error procesando datos en la nube: {e}")
         st.stop()
 
-    cols_limpiar = ['Altura de Pie ', 'Altura sentado', 'Peso', 'Altura del padre', 'Altura de la madre']
+    cols_limpiar = ['Altura de Pie', 'Altura sentado', 'Peso', 'Altura del padre', 'Altura de la madre']
     for col in cols_limpiar:
         if col in df.columns:
-            df[col] = df[col].astype(str).str.replace(',', '.').str.replace(r'[^0-9.-]', '', regex=True)
-            df[col] = pd.to_numeric(df[col], errors='coerce')
+            df[col] = normalize_num_series(df[col])
+
+    for col in ['Altura de Pie', 'Altura sentado', 'Altura del padre', 'Altura de la madre']:
+        if col in df.columns:
+            df[col] = np.where((df[col] > 0) & (df[col] < 3), df[col] * 100, df[col])
 
     if 'Categoria' in df.columns:
         df['Categoria'] = df['Categoria'].astype(str).str.replace(r'\.0$', '', regex=True).str.strip()
@@ -124,12 +169,16 @@ def load_data_v26():
     if 'URLFOTO' in df.columns:
         df['URLFOTO'] = df['URLFOTO'].apply(normalize_photo_url)
 
-    df['Delta_Altura_cm'] = df.groupby('DNI')['Altura de Pie '].diff()
-    df['Delta_Edad_años'] = df.groupby('DNI')['Edad_Decimal'].diff()
-    df['Gr.T'] = np.where(df['Delta_Edad_años'] > 0, df['Delta_Altura_cm'] / df['Delta_Edad_años'], np.nan)
+    df['Delta_Altura_cm'] = np.nan
+    df['Delta_Edad_años'] = np.nan
+    df['Gr.T'] = np.nan
+    for dni, idx in df.groupby('DNI', sort=False).groups.items():
+        group = df.loc[idx].sort_values('Fecha de Evaluacion')
+        result = calculate_growth(group)
+        df.loc[group.index, 'Gr.T'] = result.values
 
-    df['Leg'] = df['Altura de Pie '] - df['Altura sentado']
-    df['Pxt'] = np.where(df['Altura de Pie '] > 0, (df['Peso'] / df['Altura de Pie ']) * 100, np.nan)
+    df['Leg'] = df['Altura de Pie'] - df['Altura sentado']
+    df['Pxt'] = np.where(df['Altura de Pie'] > 0, (df['Peso'] / df['Altura de Pie']) * 100, np.nan)
     
     mirwald = -9.236 + 0.0002708 * df['Leg'] * df['Altura sentado'] - 0.001663 * df['Edad_Decimal'] * df['Leg'] + 0.007216 * df['Edad_Decimal'] * df['Altura sentado'] + 0.02292 * df['Pxt']
     
@@ -138,14 +187,12 @@ def load_data_v26():
     
     df['AltPadre_cm'] = np.where(df['AltPadre_cm'].isna() & df['AltMadre_cm'].notna(), df['AltMadre_cm'] + 13.0, df['AltPadre_cm'])
     df['AltMadre_cm'] = np.where(df['AltMadre_cm'].isna() & df['AltPadre_cm'].notna(), df['AltPadre_cm'] - 13.0, df['AltMadre_cm'])
-    df['Predictor_Genetico'] = ((df['AltPadre_cm'] + df['AltMadre_cm']) / 2).fillna(174.0)
-    
-    has_parents = df['AltPadre_cm'].notna() & df['AltMadre_cm'].notna()
-    moore2 = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Altura de Pie '])
-    moore_padres = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Predictor_Genetico'])
-    
-    valid_mirwald = mirwald.between(-3.5, 2.5)
-    df['M.O'] = np.where(valid_mirwald, mirwald, np.where(has_parents, moore_padres, moore2))
+    df['Predictor_Genetico'] = ((df['AltPadre_cm'] + df['AltMadre_cm']) / 2)
+
+    moore2 = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Altura de Pie'])
+    valid_mirwald = mirwald.between(-3.5, 2.5) & (df['Leg'] > 0) & (df['Altura sentado'] > 0)
+    valid_moore2 = (df['Edad_Decimal'] > 0) & (df['Altura de Pie'] > 0)
+    df['M.O'] = np.where(valid_mirwald, mirwald, np.where(valid_moore2, moore2, np.nan))
     
     df['Edad Biológica'] = df['Edad_Decimal'] + df['M.O']
     df['Edad PHV'] = df['Edad_Decimal'] - df['M.O']
@@ -153,21 +200,44 @@ def load_data_v26():
     df['EdadParaTabla'] = (np.floor(df['Edad_Decimal'] * 2 + 0.5) / 2)
     df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else "NaN")
     
+    df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first')
     df = pd.merge(df, df_int, on='Key_Edad', how='left')
-    
-    df['B0'] = df['B0'].fillna(-12.0)
-    df['B1'] = df['B1'].fillna(0.8)
-    df['B2'] = df['B2'].fillna(0.3)
-    df['B3'] = df['B3'].fillna(0.4)
-    
-    df['Altura_Adulta_Predicha'] = df['B0'] + (df['B1'] * df['Altura de Pie ']) + (df['B2'] * df['Peso']) + (df['B3'] * df['Predictor_Genetico'])
-    df['% PHV'] = (df['Altura de Pie '] / df['Altura_Adulta_Predicha']) * 100
+
+    min_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').min()
+    max_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').max()
+    edad_en_rango = df['Edad_Decimal'].between(min_edad - 0.5, max_edad + 1.0)
+    df['EdadParaTabla'] = np.where(edad_en_rango,
+                                    df['Edad_Decimal'].clip(lower=min_edad, upper=max_edad),
+                                    np.nan)
+    df['EdadParaTabla'] = df['EdadParaTabla'].apply(lambda x: np.floor(x * 2 + 0.5) / 2 if pd.notna(x) else np.nan)
+    df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else np.nan)
+    df = df.drop(columns=[c for c in ['Edad_Anios','B0','B1','B2','B3'] if c in df.columns], errors='ignore')
+    df = pd.merge(df, df_int[['Key_Edad','B0','B1','B2','B3']], on='Key_Edad', how='left')
+
+    kr_valid = (df['Altura de Pie'] > 0) & (df['Peso'] > 0) & df[['B0','B1','B2','B3']].notna().all(axis=1) & df['Predictor_Genetico'].notna()
+    df['Altura_Adulta_Predicha'] = np.where(
+        kr_valid,
+        df['B0'] + df['B1'] * df['Altura de Pie'] + df['B2'] * df['Peso'] + df['B3'] * df['Predictor_Genetico'],
+        np.nan
+    )
+    df['Altura_Adulta_Predicha'] = df['Altura_Adulta_Predicha'].where(df['Altura_Adulta_Predicha'] > 0)
+    df['% PHV'] = np.where(df['Altura_Adulta_Predicha'] > 0,
+                           (df['Altura de Pie'] / df['Altura_Adulta_Predicha']) * 100,
+                           np.nan)
+
+    if 'Sexo' in df.columns:
+        female_mask = df['Sexo'].eq('F')
+        for col in ['M.O', 'Edad Biológica', 'Edad PHV', 'Altura_Adulta_Predicha', '% PHV']:
+            if col in df.columns:
+                df.loc[female_mask, col] = np.nan
 
     def categorizar(row):
+        if 'Sexo' in row and pd.notna(row['Sexo']) and str(row['Sexo']).upper() == 'F':
+            return "Requiere calibración femenina"
         if pd.isna(row['M.O']) or pd.isna(row['Gr.T']): return "Sin datos"
-        if row['M.O'] < 0 and row['Gr.T'] < 7: return "Entrenamiento normal. Enfocar en tecnica."
-        if row['M.O'] < 0 and row['Gr.T'] >= 7: return "Reducir volumen. Evitar picos."
-        if row['M.O'] >= 0 and row['Gr.T'] < 7: return "Progresión de fuerza."
+        if row['M.O'] < 0 and row['Gr.T'] < 7.2: return "Entrenamiento normal. Enfocar en tecnica."
+        if row['M.O'] < 0 and row['Gr.T'] >= 7.2: return "Reducir volumen. Evitar picos."
+        if row['M.O'] >= 0 and row['Gr.T'] < 7.2: return "Progresión de fuerza."
         return "Limitar impacto."
 
     df['Decision_Entrenamiento'] = df.apply(categorizar, axis=1)
