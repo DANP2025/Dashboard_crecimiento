@@ -3,7 +3,32 @@ import numpy as np
 import streamlit as st
 import re
 import requests
+import logging
 from io import BytesIO
+
+
+KHAMIS_ROCHE_MASCULINO_OFICIAL = {
+    8.0: (-28.1169, 1.06853, -0.26194, 0.44469),
+    8.5: (-28.2499, 1.06572, -0.25905, 0.43171),
+    9.0: (-28.3392, 1.05166, -0.25341, 0.42776),
+    9.5: (-28.2970, 1.02174, -0.24253, 0.43593),
+    10.0: (-28.0365, 0.97135, -0.22388, 0.45932),
+    10.5: (-27.5047, 0.89589, -0.19495, 0.50101),
+    11.0: (-26.6490, 0.81239, -0.16267, 0.54781),
+    11.5: (-25.4165, 0.74134, -0.13533, 0.58409),
+    12.0: (-23.7546, 0.68325, -0.11242, 0.60927),
+    12.5: (-21.8580, 0.63869, -0.09341, 0.62279),
+    13.0: (-19.9726, 0.60818, -0.07781, 0.62407),
+    13.5: (-18.1225, 0.59228, -0.06509, 0.61253),
+    14.0: (-16.3319, 0.59151, -0.05474, 0.58762),
+    14.5: (-14.6249, 0.60643, -0.04626, 0.54875),
+    15.0: (-13.0256, 0.63757, -0.03913, 0.49536),
+    15.5: (-11.4535, 0.68548, -0.03283, 0.42687),
+    16.0: (-9.9801, 0.75069, -0.02685, 0.34271),
+    16.5: (-8.8577, 0.83375, -0.02069, 0.24231),
+    17.0: (-8.3388, 0.93520, -0.01383, 0.12510),
+    17.5: (-8.6756, 1.05558, -0.00575, -0.00950),
+}
 
 
 def normalize_num_series(series):
@@ -21,6 +46,255 @@ def normalize_dni(value):
     dni = re.sub(r'[\.\-\s]', '', dni)
     dni = dni.strip()
     return dni if dni and dni.lower() not in ('nan', 'none') else np.nan
+
+
+def official_intercepts():
+    rows = [
+        (age, *coefficients)
+        for age, coefficients in KHAMIS_ROCHE_MASCULINO_OFICIAL.items()
+    ]
+    result = pd.DataFrame(rows, columns=['Edad_Anios', 'B0', 'B1', 'B2', 'B3'])
+    result['Key_Edad'] = result['Edad_Anios'].map(lambda age: f"{age:.1f}")
+    return result
+
+
+def parse_intercepts_table(raw_table):
+    header_idx = 0
+    for i in range(min(15, len(raw_table))):
+        row_text = ' '.join(raw_table.iloc[i].astype(str)).lower()
+        if ('edad' in row_text or 'age' in row_text) and (
+            'b0' in row_text or 'intercept' in row_text
+        ):
+            header_idx = i
+            break
+
+    table = raw_table.copy()
+    table.columns = table.iloc[header_idx].astype(str).str.strip()
+    table = table.loc[:, ~table.columns.duplicated()]
+    table = table.iloc[header_idx + 1:].reset_index(drop=True)
+    lowered = table.columns.astype(str).str.lower()
+
+    def find_column(pattern, fallback_index):
+        matching = table.columns[lowered.str.contains(pattern, regex=True)]
+        return matching[0] if len(matching) else table.columns[fallback_index]
+
+    age_col = find_column(r'edad|age', 0)
+    b0_col = find_column(r'(?:^|[^a-z0-9])b\s*0(?:[^0-9]|$)|intercept', 1)
+    b1_col = find_column(r'(?:^|[^a-z0-9])b\s*1(?:[^0-9]|$)|estatura|talla', 2)
+    b2_col = find_column(r'(?:^|[^a-z0-9])b\s*2(?:[^0-9]|$)|peso', 3)
+    b3_col = find_column(r'(?:^|[^a-z0-9])b\s*3(?:[^0-9]|$)|padres|media', 4)
+    result = table[[age_col, b0_col, b1_col, b2_col, b3_col]].copy()
+    result.columns = ['Edad_Anios', 'B0', 'B1', 'B2', 'B3']
+
+    for column in result.columns:
+        result[column] = normalize_num_series(result[column])
+    return result.dropna(subset=['Edad_Anios'])
+
+
+def validate_intercepts(intercepts):
+    required_ages = np.arange(8.0, 16.0 + 0.25, 0.5)
+    if not {'Edad_Anios', 'B0', 'B1', 'B2', 'B3'}.issubset(intercepts.columns):
+        return False
+
+    available = intercepts.dropna(subset=['Edad_Anios']).copy()
+    available['Edad_Anios'] = pd.to_numeric(available['Edad_Anios'], errors='coerce')
+    available = available.dropna(subset=['Edad_Anios']).drop_duplicates(
+        subset=['Edad_Anios'], keep='first'
+    ).set_index('Edad_Anios')
+    if not all(age in available.index for age in required_ages):
+        return False
+
+    tolerances = {'B0': 1.0, 'B1': 0.05, 'B2': 0.05, 'B3': 0.05}
+    for age in required_ages:
+        values = available.loc[age, ['B0', 'B1', 'B2', 'B3']]
+        reference = KHAMIS_ROCHE_MASCULINO_OFICIAL[float(age)]
+        if not values.notna().all():
+            return False
+        if not (
+            values['B0'] < 0
+            and values['B1'] > 0
+            and values['B2'] < 0
+            and values['B3'] > 0
+        ):
+            return False
+        if any(abs(values[column] - ref) > tolerances[column]
+               for column, ref in zip(('B0', 'B1', 'B2', 'B3'), reference)):
+            return False
+    return True
+
+
+def resolve_intercepts(sheet_intercepts):
+    try:
+        if sheet_intercepts is None or not validate_intercepts(sheet_intercepts):
+            raise ValueError("la tabla descargada no supera la validación interna")
+
+        result = sheet_intercepts.copy()
+        result['Edad_Anios'] = pd.to_numeric(result['Edad_Anios'], errors='coerce')
+        for column in ['B0', 'B1', 'B2', 'B3']:
+            result[column] = pd.to_numeric(result[column], errors='coerce')
+        result = result.dropna(subset=['Edad_Anios']).drop_duplicates(
+            subset=['Edad_Anios'], keep='first'
+        )
+
+        official = official_intercepts()
+        result = result[result['Edad_Anios'].isin(official['Edad_Anios'])]
+        missing_extension = official[
+            official['Edad_Anios'].isin([16.5, 17.0, 17.5])
+            & ~official['Edad_Anios'].isin(result['Edad_Anios'])
+        ]
+        result = pd.concat([result, missing_extension], ignore_index=True)
+        result['Key_Edad'] = result['Edad_Anios'].map(lambda age: f"{age:.1f}")
+        return result[['Edad_Anios', 'Key_Edad', 'B0', 'B1', 'B2', 'B3']]
+    except Exception as error:
+        logging.warning(
+            "La hoja Interceptos no está disponible o no pasó la validación; "
+            "se usarán los coeficientes oficiales de respaldo: %s",
+            error,
+        )
+        return official_intercepts()
+
+
+def build_training_guidance(mo_val, grt_val, phv_pct):
+    if pd.isna(mo_val):
+        phase = "DATOS INSUFICIENTES"
+        conditional_focus = {
+            "Fuerza": "No se prescribe trabajo específico de fuerza hasta completar la evaluación antropométrica.",
+            "Velocidad": "No se prescribe trabajo específico de velocidad hasta completar la evaluación antropométrica.",
+            "Resistencia": "No se prescribe trabajo específico de resistencia hasta completar la evaluación antropométrica.",
+        }
+        technical_focus = [
+            "Completar la evaluación antropométrica antes de clasificar la fase biológica o definir una estrategia individual.",
+        ]
+        risk = "No se clasifica la fase biológica ni se prescribe entrenamiento específico con datos insuficientes."
+        sensitive_zones = ["La etapa no se puede determinar hasta completar la evaluación antropométrica."]
+        phase_color = "#64748B"
+    elif mo_val < -1:
+        phase = "PRE-PHV"
+        conditional_focus = {
+            "Fuerza": "Desarrollar adaptaciones neuromusculares con sentadilla, bisagra, empuje y tracción con peso corporal o cargas bajas supervisadas. Practicar saltos de ciclo estiramiento-acortamiento (CEA) lento y de bajo impacto, con aterrizajes alineados y sin valgo de rodilla. Usar variantes de aductores en palanca corta.",
+            "Velocidad": "Priorizar frecuencia de paso, aceleración corta, agilidad multidireccional y reacción.",
+            "Resistencia": "Integrar el trabajo aeróbico en juegos reducidos con pelota.",
+        }
+        technical_focus = [
+            "Aprovechar la facilidad para aprender movimientos nuevos y afianzar habilidades técnicas variadas.",
+            "Practicar controles, pases y pateo/remates en situaciones cambiantes de cancha.",
+        ]
+        risk = "Etapa de preparación: conviene consolidar coordinación, aterrizajes y hábitos de movimiento antes del estirón."
+        sensitive_zones = [
+            "Talón: zona de inserción del tendón de Aquiles.",
+            "Cara anterior de la rodilla: debajo de la rótula.",
+            "Espina Ilíaca Anteroinferior (EIAI): zona delantera de la cadera donde inserta el cuádriceps.",
+        ]
+        phase_color = "#10B981"
+    elif mo_val <= 1:
+        phase = "CIRCA-PHV"
+        conditional_focus = {
+            "Fuerza": "Ajustar el trabajo a los cambios del crecimiento, con pesos libres moderados, control lumbopélvico y zona media. Evitar cargas axiales máximas y sobrecargas excéntricas agresivas. Progresar hacia saltos de CEA mixto con apoyos de calidad y variantes de aductores en palanca corta.",
+            "Velocidad": "Enfocar la mecánica de carrera, aceleración/desaceleración y cambios de dirección (COD) técnicos. Si el crecimiento está acelerado, reducir entre 20 y 40% las cargas de tracción explosiva máxima.",
+            "Resistencia": "Usar trabajo aeróbico e intermitente controlado en juegos reducidos, evitando la fatiga que degrade la mecánica.",
+        }
+        technical_focus = [
+            "Tener paciencia ante cambios temporales de coordinación durante el estirón.",
+            "Priorizar habilidades técnicas simples y decisiones de juego claras cuando haya fatiga o molestias.",
+        ]
+        risk = "Durante el estirón pueden cambiar la coordinación y la tolerancia de los tejidos; ajustar la carga según el crecimiento y las molestias."
+        sensitive_zones = [
+            "Espina Ilíaca Anteroinferior (EIAI): zona delantera de la cadera.",
+            "Tuberosidad isquiática: zona baja del glúteo donde insertan los isquiotibiales, exigida en sprints y frenados.",
+            "Zona lumbar baja, rodilla y talón.",
+        ]
+        phase_color = "#F59E0B"
+    else:
+        phase = "POST-PHV"
+        conditional_focus = {
+            "Fuerza": "Desarrollar fuerza estructural, hipertrofia y potencia con entrenamiento combinado: pesos libres en vectores verticales y horizontales junto con pliometría de CEA rápido para mejorar el stiffness y acortar los tiempos de contacto. Fortalecer de forma simétrica, con isometrías y trabajo excéntrico, aductores, flexores de cadera, isquiotibiales y zona media.",
+            "Velocidad": "Combinar fuerza con sprint y pliometría; incluir sprint máximo, aceleración/desaceleración y cambios de dirección (COD) reactivos.",
+            "Resistencia": "Desarrollar resistencia específica con entrenamiento interválico de alta intensidad (HIIT) y esfuerzos repetidos similares a los del partido.",
+        }
+        technical_focus = [
+            "Consolidar la coordinación y la velocidad de ejecución en tareas específicas de cancha.",
+            "Progresar la especialización táctica y las demandas propias de cada posición.",
+        ]
+        risk = "Con el crecimiento más avanzado, prestar atención a asimetrías y a la progresión de las cargas musculares y tendinosas."
+        sensitive_zones = [
+            "Sínfisis del pubis: unión delantera de la pelvis entre aductores y abdominales; termina de cerrarse hacia la adultez temprana.",
+            "Espina Ilíaca Anterosuperior (EIAS): saliente lateral delantera de la cadera.",
+            "Cresta Ilíaca: borde superior del hueso de la cadera.",
+            "Musculatura y tendones: isquiotibiales y aductores ante asimetrías.",
+        ]
+        phase_color = "#3B82F6"
+
+    if pd.isna(grt_val):
+        alert_title = "TASA DE CRECIMIENTO: FALTAN DATOS"
+        alert_text = "No asumir estabilidad. Completar mediciones previas y reevaluar en 3 a 6 meses."
+        alert_hex = "#64748B"
+        alert_fill = (241, 245, 249)
+        alert_text_rgb = (71, 85, 105)
+    elif grt_val >= 7.2:
+        alert_title = f"CRECIMIENTO ACELERADO ({grt_val:.1f} cm/año)"
+        alert_text = "Mayor sensibilidad de las placas de crecimiento. Reducir entre 20 y 40% las cargas de tracción explosiva máxima y ajustar según molestias."
+        alert_hex = "#EF4444"
+        alert_fill = (254, 226, 226)
+        alert_text_rgb = (220, 38, 38)
+    elif grt_val >= 5:
+        alert_title = f"CRECIMIENTO MODERADO ({grt_val:.1f} cm/año)"
+        alert_text = "Acompañar el estirón y monitorear la fatiga articular y muscular."
+        alert_hex = "#F59E0B"
+        alert_fill = (254, 243, 199)
+        alert_text_rgb = (146, 64, 14)
+    else:
+        alert_title = f"CRECIMIENTO ESTABLE ({grt_val:.1f} cm/año)"
+        alert_text = "Progresar las cargas de manera gradual y sostener el seguimiento."
+        alert_hex = "#10B981"
+        alert_fill = (209, 250, 229)
+        alert_text_rgb = (16, 185, 129)
+
+    phv_text = f" Estatura adulta estimada: {phv_pct:.1f}%." if pd.notna(phv_pct) else ""
+    semaforo = [
+        {
+            "nombre": "VERDE",
+            "rgb_fill": (209, 250, 229),
+            "rgb_txt": (22, 101, 52),
+            "texto": "Molestia leve después de la sesión, sin renguera: reducir entre 30 y 50% los saltos, sprints y remates durante 2 semanas.",
+        },
+        {
+            "nombre": "AMARILLO",
+            "rgb_fill": (254, 243, 199),
+            "rgb_txt": (146, 64, 14),
+            "texto": "Dolor moderado o persistente al trotar, hacer cambios de dirección o patear: reposo relativo de 2 a 4 semanas, evaluación médica o kinesiológica y vuelta gradual sin dolor.",
+        },
+        {
+            "nombre": "ROJO",
+            "rgb_fill": (254, 226, 226),
+            "rgb_txt": (153, 27, 27),
+            "texto": "Dolor agudo y súbito con dificultad para apoyar o caminar: detener la actividad y consultar a traumatología con urgencia.",
+        },
+    ]
+    practical_guidance = [
+        "Reevaluar cada 3 a 6 meses y antes si aparece dolor persistente o cambia la mecánica.",
+        "En PRE-PHV y CIRCA-PHV, explicar a las familias que la fuerza bien supervisada no frena el crecimiento: fortalece los huesos.",
+        "Con placas de crecimiento abiertas, elegir variantes de aductores en palanca corta, como Copenhague con apoyo cercano a la rodilla.",
+        "No minimizar molestias ni atribuirlas a un \"dolor normal de crecimiento\".",
+        "En POST-PHV, progresar gradualmente el pateo y la palanca larga si hay sensibilidad en la zona del pubis.",
+    ]
+    if not pd.isna(mo_val) and -1 <= mo_val <= 1 and not pd.isna(grt_val) and grt_val >= 7.2:
+        risk += " El crecimiento acelerado requiere especial cuidado con las tracciones explosivas máximas."
+
+    return {
+        "fase": phase,
+        "fase_hex": phase_color,
+        "alerta_titulo": alert_title,
+        "alerta_texto": alert_text,
+        "alerta_hex": alert_hex,
+        "alerta_rgb_fill": alert_fill,
+        "alerta_rgb_txt": alert_text_rgb,
+        "riesgo_resumen": risk + phv_text,
+        "foco_condicional": conditional_focus,
+        "foco_tecnico": technical_focus,
+        "prevencion_zonas": sensitive_zones,
+        "prevencion_pautas": practical_guidance,
+        "semaforo": semaforo,
+    }
 
 
 def calculate_growth(group):
@@ -55,12 +329,6 @@ def get_image_bytes(url):
 
 @st.cache_data(ttl=60)
 def load_data_v26():
-    import pandas as pd
-    import numpy as np
-    import streamlit as st
-    import requests
-    from io import BytesIO
-
     SHEET_ID = "1i21vHAG2ACXKz8M7_eHU9exMz6sGZ_vOBa4QXB1gjvE"
     GID_DATOS = "1766718688"
     GID_INTERCEPTOS = "1255743917"
@@ -74,8 +342,9 @@ def load_data_v26():
         # --- 1. DATOS PRINCIPALES ---
         res_datos = requests.get(url_datos, headers=headers, timeout=15)
         if res_datos.status_code != 200:
-            st.error("Error descargando Datos.")
-            st.stop()
+            raise requests.HTTPError(
+                f"descarga de Datos respondió HTTP {res_datos.status_code}"
+            )
         df = pd.read_csv(BytesIO(res_datos.content))
         df.columns = df.columns.str.strip()
         df = df.dropna(subset=['Nombre y Apellido', 'Fecha de Evaluacion'], how='all')
@@ -87,43 +356,24 @@ def load_data_v26():
             df['Sexo'] = df['Sexo'].astype(str).str.strip().str.upper()
             df['Sexo'] = df['Sexo'].replace({'MASCULINO': 'M', 'FEMENINO': 'F', 'NAN': np.nan, 'NONE': np.nan})
 
-        # --- 2. INTERCEPTOS ---
+    except Exception as error:
+        raise RuntimeError(f"Error procesando datos en la nube: {error}") from error
+
+    try:
         res_int = requests.get(url_interceptos, headers=headers, timeout=15)
         if res_int.status_code != 200:
-            st.error("Error descargando Interceptos.")
-            st.stop()
-            
+            raise requests.HTTPError(
+                f"descarga de Interceptos respondió HTTP {res_int.status_code}"
+            )
         df_int_raw = pd.read_csv(BytesIO(res_int.content), header=None)
-        header_idx = 0
-        for i in range(min(15, len(df_int_raw))):
-            row_str = ' '.join(df_int_raw.iloc[i].astype(str)).lower()
-            if 'edad' in row_str or 'age' in row_str or 'intercept' in row_str or 'b0' in row_str:
-                header_idx = i
-                break
-                
-        df_int = df_int_raw.copy()
-        df_int.columns = df_int.iloc[header_idx].astype(str).str.strip()
-        df_int = df_int.loc[:, ~df_int.columns.duplicated()].iloc[header_idx+1:].reset_index(drop=True)
-
-        cols = df_int.columns.astype(str).str.lower()
-        col_edad = df_int.columns[cols.str.contains('edad|age')][0] if any(cols.str.contains('edad|age')) else df_int.columns[0]
-        col_b0 = df_int.columns[cols.str.contains('0|intercept')][0] if any(cols.str.contains('0|intercept')) else df_int.columns[1]
-        col_b1 = df_int.columns[cols.str.contains('1|estatura|talla')][0] if any(cols.str.contains('1|estatura|talla')) else df_int.columns[2]
-        col_b2 = df_int.columns[cols.str.contains('2|peso')][0] if any(cols.str.contains('2|peso')) else df_int.columns[3]
-        col_b3 = df_int.columns[cols.str.contains('3|padres|media')][0] if any(cols.str.contains('3|padres|media')) else df_int.columns[4]
-
-        df_int = df_int[[col_edad, col_b0, col_b1, col_b2, col_b3]].copy()
-        df_int.columns = ['Edad_Anios', 'B0', 'B1', 'B2', 'B3']
-
-        for c in df_int.columns:
-            df_int[c] = normalize_num_series(df_int[c])
-
-        df_int = df_int.dropna(subset=['Edad_Anios'])
-        df_int['Key_Edad'] = df_int['Edad_Anios'].apply(lambda x: f"{float(x):.1f}")
-
-    except Exception as e:
-        st.error(f"Error procesando datos en la nube: {e}")
-        st.stop()
+        df_int = resolve_intercepts(parse_intercepts_table(df_int_raw))
+    except Exception as error:
+        logging.warning(
+            "No se pudo descargar o procesar la hoja Interceptos; "
+            "se usarán los coeficientes oficiales de respaldo: %s",
+            error,
+        )
+        df_int = official_intercepts()
 
     cols_limpiar = ['Altura de Pie', 'Altura sentado', 'Peso', 'Altura del padre', 'Altura de la madre']
     for col in cols_limpiar:
@@ -169,8 +419,6 @@ def load_data_v26():
     if 'URLFOTO' in df.columns:
         df['URLFOTO'] = df['URLFOTO'].apply(normalize_photo_url)
 
-    df['Delta_Altura_cm'] = np.nan
-    df['Delta_Edad_años'] = np.nan
     df['Gr.T'] = np.nan
     for dni, idx in df.groupby('DNI', sort=False).groups.items():
         group = df.loc[idx].sort_values('Fecha de Evaluacion')
@@ -185,8 +433,6 @@ def load_data_v26():
     df['AltPadre_cm'] = np.where((df['Altura del padre'] > 0) & (df['Altura del padre'] < 3), df['Altura del padre'] * 100, df['Altura del padre'])
     df['AltMadre_cm'] = np.where((df['Altura de la madre'] > 0) & (df['Altura de la madre'] < 3), df['Altura de la madre'] * 100, df['Altura de la madre'])
     
-    df['AltPadre_cm'] = np.where(df['AltPadre_cm'].isna() & df['AltMadre_cm'].notna(), df['AltMadre_cm'] + 13.0, df['AltPadre_cm'])
-    df['AltMadre_cm'] = np.where(df['AltMadre_cm'].isna() & df['AltPadre_cm'].notna(), df['AltPadre_cm'] - 13.0, df['AltMadre_cm'])
     df['Predictor_Genetico'] = ((df['AltPadre_cm'] + df['AltMadre_cm']) / 2)
 
     moore2 = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Altura de Pie'])
@@ -201,8 +447,6 @@ def load_data_v26():
     df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else "NaN")
     
     df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first')
-    df = pd.merge(df, df_int, on='Key_Edad', how='left')
-
     min_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').min()
     max_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').max()
     edad_en_rango = df['Edad_Decimal'].between(min_edad - 0.5, max_edad + 1.0)
@@ -211,8 +455,8 @@ def load_data_v26():
                                     np.nan)
     df['EdadParaTabla'] = df['EdadParaTabla'].apply(lambda x: np.floor(x * 2 + 0.5) / 2 if pd.notna(x) else np.nan)
     df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else np.nan)
-    df = df.drop(columns=[c for c in ['Edad_Anios','B0','B1','B2','B3'] if c in df.columns], errors='ignore')
-    df = pd.merge(df, df_int[['Key_Edad','B0','B1','B2','B3']], on='Key_Edad', how='left')
+    df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first')
+    df = pd.merge(df, df_int[['Key_Edad', 'B0', 'B1', 'B2', 'B3']], on='Key_Edad', how='left')
 
     kr_valid = (df['Altura de Pie'] > 0) & (df['Peso'] > 0) & df[['B0','B1','B2','B3']].notna().all(axis=1) & df['Predictor_Genetico'].notna()
     df['Altura_Adulta_Predicha'] = np.where(

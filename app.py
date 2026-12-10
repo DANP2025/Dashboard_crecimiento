@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from PIL import Image
 import base64
+import html
 import data_processor
 from pdf_generator import create_pdf
 
@@ -507,77 +508,83 @@ if not df_latest.empty:
             """, unsafe_allow_html=True)
         else:
             mo_val = data_jug['M.O'].values[0]
-            phv_pct = data_jug['% PHV'].values[0]
-            grt_val = data_jug['Gr.T'].values[0]
-            
-            # Lógica de Fases
-            if pd.isna(mo_val):
-                fase = "DATOS INSUFICIENTES"
-                color_fase = "#64748B"
-                foco_fisico = "<ul><li>No se prescribe entrenamiento específico hasta contar con Maturity Offset válido.</li></ul>"
-                foco_tec = "<ul><li>Agendar nueva evaluación antropométrica completa.</li></ul>"
-                riesgo = "No clasificar fase biológica ni riesgo de maduración con datos insuficientes."
-            elif mo_val < -1:
-                fase = "PRE-PHV (Fase Pre-Puberal)"
-                color_fase = "#10B981" 
-                foco_fisico = "<ul><li><b>Fuerza:</b> Dominio del peso corporal, estabilidad central y <b>mecánicas de aterrizaje</b> (preparación para el estirón).</li><li><b>Velocidad:</b> Agilidad multidireccional y reacción (neural).</li><li><b>Resistencia:</b> Juegos reducidos, desarrollo aeróbico lúdico.</li></ul>"
-                foco_tec = "<ul><li>Alta capacidad de aprendizaje motor. Ideal para adquirir gestos técnicos complejos.</li><li>Fomentar la exploración de diferentes posiciones en el campo.</li></ul>"
-                riesgo = "Riesgo general Bajo. Fase de preparación. La ventana de vulnerabilidad (Sever/Osgood-Schlatter) iniciará al acercarse al 83-85% de la estatura adulta."
-            elif -1 <= mo_val <= 1:
-                fase = "CIRCA-PHV (Ventana del Estirón)"
-                color_fase = "#F59E0B" 
-                foco_fisico = "<ul><li><b>Fuerza:</b> Mantenimiento de fuerza base y Core. Evitar cargas axiales máximas.</li><li><b>Velocidad:</b> Foco en técnica de carrera, adaptación a nuevas palancas.</li><li><b>Prevención:</b> Reducción de impactos y pliometría intensa.</li></ul>"
-                foco_tec = "<ul><li><b>Torpeza Adolescente:</b> Pérdida temporal de coordinación. Tener paciencia con la regresión técnica.</li><li>Priorizar habilidades simples y toma de decisión.</li></ul>"
-                riesgo = "Riesgo MUY ALTO de apofisitis (Osgood-Schlatter, Sever). El pico de riesgo de lesiones de crecimiento ocurre al ~91% de estatura adulta."
-            else:
-                fase = "POST-PHV (Fase de Maduración Final)"
-                color_fase = "#3B82F6" 
-                foco_fisico = "<ul><li><b>Fuerza:</b> Ventana óptima para hipertrofia. Entrenamiento de fuerza estructural (Pesas).</li><li><b>Velocidad:</b> Entrenamientos intensivos de sprint.</li><li><b>Resistencia:</b> Trabajo intervalado de alta intensidad (HIIT).</li></ul>"
-                foco_tec = "<ul><li>Estabilización de palancas articulares. Coordinación fina recuperada.</li><li>Especialización en tareas posicionales exigentes.</li></ul>"
-                riesgo = "Riesgo muscular y articular adulto (isquiotibiales, ligamentos). Foco en asimetrías."
-
-            # Control de Tasa de Crecimiento
-            if pd.isna(grt_val):
-                alerta_carga = "<span style='color: #64748B;'>⚠️ <i>TASA DE CRECIMIENTO: Faltan datos. <b>No asumir estabilidad</b>: prioridad agendar nueva medición en 3-4 meses para establecer el riesgo (Δ cm/año).</i></span>"
-            elif grt_val >= 7.2:
-                alerta_carga = f"<span style='color: #EF4444; font-weight: 800;'>🚨 CRECIMIENTO ACELERADO ({grt_val:.1f} cm/año):</span> Estirón puberal intenso. Reducir volumen semanal y saltos."
-            elif grt_val >= 5:
-                alerta_carga = f"<span style='color: #F59E0B; font-weight: 800;'>⚠️ CRECIMIENTO MODERADO ({grt_val:.1f} cm/año):</span> Fase inicial/final del estirón. Monitorear fatiga articular."
-            else:
-                alerta_carga = f"<span style='color: #10B981; font-weight: 800;'>✅ CRECIMIENTO ESTABLE ({grt_val:.1f} cm/año):</span> Fase de meseta. Luz verde para cargas progresivas de fuerza."
-
+            guidance = data_processor.build_training_guidance(
+                mo_val,
+                data_jug['Gr.T'].values[0],
+                data_jug['% PHV'].values[0],
+            )
+            fase = guidance['fase']
             mo_text = "--" if pd.isna(mo_val) else f"{mo_val:.2f}"
-            phv_text = "--" if pd.isna(phv_pct) else f"{phv_pct:.1f}%"
+            phv_val = data_jug['% PHV'].values[0]
+            phv_text = "--" if pd.isna(phv_val) else f"{phv_val:.1f}%"
 
             st.markdown(f"""
-            <div style="background-color: {color_fase}20; border-left: 8px solid {color_fase}; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
-                <h3 style="color: {color_fase}; font-size: 2.2rem; font-weight: 900; margin-top: 0; margin-bottom: 5px;">ESTATUS BIOLÓGICO: {fase}</h3>
-                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 0;"><b>Maturity Offset:</b> {mo_text} años al PHV | <b>Estatura Adulta Predicha:</b> {phv_text}</p>
+            <div style="background-color: {guidance['fase_hex']}20; border-left: 8px solid {guidance['fase_hex']}; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
+                <h3 style="color: {guidance['fase_hex']}; font-size: 2.2rem; font-weight: 900; margin-top: 0; margin-bottom: 5px;">ESTATUS BIOLÓGICO: {html.escape(fase)}</h3>
+                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 0;"><b>Años al pico de crecimiento:</b> {mo_text} | <b>Estatura adulta estimada:</b> {phv_text}</p>
             </div>
             
             <div style="background-color: #F8F9FA; border: 1px solid #E2E8F0; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
-                <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 10px;">📊 TASA DE CRECIMIENTO Y RIESGO DE LESIÓN</h4>
-                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 15px;"><b>Perfil de Riesgo:</b> {riesgo}</p>
-                <p style="font-size: 1.3rem; font-family: 'Agency FB'; margin-bottom: 0;">{alerta_carga}</p>
+                <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 10px;">TASA DE CRECIMIENTO Y CUIDADO FÍSICO</h4>
+                <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 15px;"><b>Perfil de riesgo:</b> {html.escape(guidance['riesgo_resumen'])}</p>
+                <p style="font-size: 1.3rem; font-family: 'Agency FB'; margin-bottom: 0; color: {guidance['alerta_hex']};"><b>{html.escape(guidance['alerta_titulo'])}:</b> {html.escape(guidance['alerta_texto'])}</p>
             </div>
             """, unsafe_allow_html=True)
 
             c1, c2 = st.columns(2)
             with c1:
+                focus_items = "".join(
+                    f"<li><b>{html.escape(label)}:</b> {html.escape(text)}</li>"
+                    for label, text in guidance['foco_condicional'].items()
+                )
                 st.markdown(f"""
                 <div class="kpi-card" style="height: 100%; border-left-color: #3B82F6;">
-                    <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 15px;">🏃‍♂️ FOCO CONDICIONAL</h4>
+                    <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 15px;">FOCO CONDICIONAL</h4>
                     <div style="font-size: 1.25rem; color: #475569; font-family: 'Agency FB'; line-height: 1.4;">
-                        {foco_fisico}
+                        <ul>{focus_items}</ul>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
             with c2:
+                technical_items = "".join(
+                    f"<li>{html.escape(text)}</li>" for text in guidance['foco_tecnico']
+                )
                 st.markdown(f"""
                 <div class="kpi-card" style="height: 100%; border-left-color: #3B82F6;">
-                    <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 15px;">⚽ FOCO TÉCNICO-TÁCTICO</h4>
+                    <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 15px;">FOCO TÉCNICO-TÁCTICO</h4>
                     <div style="font-size: 1.25rem; color: #475569; font-family: 'Agency FB'; line-height: 1.4;">
-                        {foco_tec}
+                        <ul>{technical_items}</ul>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
+
+            zones = "".join(
+                f"<li>{html.escape(text)}</li>" for text in guidance['prevencion_zonas']
+            )
+            practical = "".join(
+                f"<li>{html.escape(text)}</li>" for text in guidance['prevencion_pautas']
+            )
+            semaphore_cards = "".join(
+                f"""<div style="flex: 1; min-width: 220px; background: rgb{item['rgb_fill']}; border-left: 7px solid {item['rgb_txt']}; border-radius: 10px; padding: 16px; margin: 6px;">
+                    <h4 style="margin: 0 0 8px; color: rgb{item['rgb_txt']}; font-size: 1.5rem;">{item['nombre']}</h4>
+                    <p style="margin: 0; color: #334155; font-size: 1.15rem;">{html.escape(item['texto'])}</p>
+                </div>"""
+                for item in guidance['semaforo']
+            )
+            st.markdown(f"""
+            <section class="kpi-card" style="border-left-color: #10B981;">
+                <h3 style="color: #0F172A; text-align: center; font-size: 2rem; margin-top: 0;">CUIDADO FÍSICO Y PREVENCIÓN DE LESIONES DE CRECIMIENTO</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 18px;">
+                    <div style="flex: 1; min-width: 300px;">
+                        <h4 style="color: #0F172A; font-size: 1.6rem;">Zonas más sensibles en esta etapa</h4>
+                        <ul style="font-size: 1.15rem; color: #475569;">{zones}</ul>
+                    </div>
+                    <div style="flex: 1; min-width: 300px;">
+                        <h4 style="color: #0F172A; font-size: 1.6rem;">Pautas prácticas para cancha y gimnasio</h4>
+                        <ul style="font-size: 1.15rem; color: #475569;">{practical}</ul>
+                    </div>
+                </div>
+                <h4 style="color: #0F172A; text-align: center; font-size: 1.6rem;">Guía rápida ante molestias</h4>
+                <div style="display: flex; flex-wrap: wrap; justify-content: center;">{semaphore_cards}</div>
+            </section>
+            """, unsafe_allow_html=True)

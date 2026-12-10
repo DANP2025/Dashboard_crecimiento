@@ -64,6 +64,9 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
 
     def latin1_safe(text):
         return str(text).encode("latin-1", errors="replace").decode("latin-1")
+
+    def safe_text(text):
+        return latin1_safe(text) if font_name == "Arial" else str(text)
     
     def add_page_header(title):
         pdf.add_page()
@@ -73,16 +76,16 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pass
         pdf.set_font(font_name, "", 26)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(0, 15, "Reporte Bio-Banding", ln=True, align="L")
+        pdf.cell(0, 15, safe_text("Reporte Bio-Banding"), ln=True, align="L")
         pdf.set_font(font_name, "", 20)
         pdf.set_text_color(100, 100, 100)
-        pdf.cell(0, 10, title, ln=True, align="L")
+        pdf.cell(0, 10, safe_text(title), ln=True, align="L")
         pdf.ln(5)
 
     # =========================================================
     # PÁGINA 1: PERFIL INDIVIDUAL
     # =========================================================
-    add_page_header(f"Perfil Individual: {jug_sel}")
+    add_page_header(f"Perfil Individual: {safe_text(jug_sel)}")
     
     url_foto = data_jug['URLFOTO'].values[0] if 'URLFOTO' in data_jug.columns and not data_jug.empty else None
     if pd.notna(url_foto):
@@ -96,7 +99,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     pdf.set_y(80) 
     
     if not data_jug.empty:
-        v_edad = f"{data_jug['Edad_Decimal'].values[0]:.2f}"
+        edad_val = data_jug['Edad_Decimal'].values[0]
+        v_edad = f"{edad_val:.2f}" if pd.notna(edad_val) else "--"
         
         if 'Edad PHV' in data_jug.columns and pd.notna(data_jug['Edad PHV'].values[0]):
             e_phv = data_jug['Edad PHV'].values[0]
@@ -113,13 +117,15 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             
         alt_val = data_jug['Altura de Pie'].values[0]
         v_alt = f"{alt_val:.1f}" if pd.notna(alt_val) else "--"
-        v_peso = f"{data_jug['Peso'].values[0]:.2f}"
+        peso_val = data_jug['Peso'].values[0]
+        v_peso = f"{peso_val:.2f}" if pd.notna(peso_val) else "--"
         grt = data_jug['Gr.T'].values[0]
         v_ritmo = f"{grt:.2f}" if pd.notna(grt) else "--"
         v_phv = data_jug['% PHV'].values[0] if pd.notna(data_jug['% PHV'].values[0]) else 0
         v_grt = grt if pd.notna(grt) else 0
     else:
         v_edad, v_edad_phv, v_etapa, v_alt, v_peso, v_ritmo, v_phv, v_grt = "--", "--", "--", "--", "--", "--", 0, 0
+        grt = np.nan
 
     def draw_kpi(x, y, label, value, font_size=10):
         pdf.set_xy(x, y)
@@ -129,11 +135,11 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_xy(x, y+2)
         pdf.set_font(font_name, "", 22)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(55, 8, str(value), align="C")
+        pdf.cell(55, 8, safe_text(value), align="C")
         pdf.set_xy(x, y+10)
         pdf.set_font(font_name, "", font_size)
         pdf.set_text_color(100, 100, 100)
-        pdf.cell(55, 8, label, align="C")
+        pdf.cell(55, 8, safe_text(label), align="C")
 
     draw_kpi(15, 80, "EDAD CRONOLÓGICA", v_edad)
     draw_kpi(77.5, 80, "EDAD PHV", v_edad_phv)
@@ -153,11 +159,13 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     img_g_bytes = safe_render_fig(fig_g)
     pdf.image(BytesIO(img_g_bytes), x=10, y=128, w=190)
 
-    if 'DNI' in data_jug.columns:
+    if not data_jug.empty and 'DNI' in data_jug.columns:
         selected_dni = data_jug['DNI'].iloc[0]
         df_hist_plot = df_historico[df_historico['DNI'].astype(str) == str(selected_dni)]
-    else:
+    elif not data_jug.empty:
         df_hist_plot = df_historico[df_historico['Nombre y Apellido'] == jug_sel]
+    else:
+        df_hist_plot = df_historico.iloc[0:0]
     if not df_hist_plot.empty:
         fig_hist = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie', title="Cinética de Crecimiento vs. Edad Cronológica")
         fig_hist.update_traces(marker=dict(size=20, color='#3B82F6'))
@@ -217,7 +225,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         val3 = top_crec.iloc[i,1] if i < len(top_crec) else np.nan
         v3 = f"{val3:.2f}" if pd.notna(val3) else ""
         
-        pdf.cell(45, 6, n1, border=1)
+        pdf.cell(45, 6, safe_text(n1), border=1)
         if v1 != "":
             if val1 < -2: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
             elif val1 < -1: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
@@ -230,7 +238,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_fill_color(240, 240, 240); pdf.set_text_color(0, 0, 0)
         pdf.cell(5, 6, "", border=0)
         
-        pdf.cell(45, 6, n2, border=1)
+        pdf.cell(45, 6, safe_text(n2), border=1)
         if v2 != "":
             val_num = float(v2)
             if val_num < 85:
@@ -248,7 +256,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.cell(15, 6, v2, border=1, align="C")
             
         pdf.cell(5, 6, "", border=0)
-        pdf.cell(45, 6, n3, border=1)
+        pdf.cell(45, 6, safe_text(n3), border=1)
         if v3 != "":
             if val3 < 3: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
             elif val3 < 5: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
@@ -267,23 +275,23 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.ln(4)
             pdf.set_font(font_name, "", 18)
             pdf.set_text_color(15, 23, 42)
-            pdf.cell(0, 8, f"Proyección de Estatura Final: {pah_val:.1f} cm", ln=True, align="L")
+            pdf.cell(0, 8, safe_text(f"Proyección de Estatura Final: {pah_val:.1f} cm"), ln=True, align="L")
             pdf.ln(2)
             
             pdf.set_font(font_name, "", 14)
             pdf.set_fill_color(224, 242, 254)
             pdf.set_text_color(30, 58, 138)
-            pdf.cell(0, 8, f"  >> 50% Probabilidad: {pah_val-2.2:.1f} cm  -  {pah_val+2.2:.1f} cm", border=0, ln=True, fill=True, align="L")
+            pdf.cell(0, 8, safe_text(f"  >> 50% Probabilidad: {pah_val-2.2:.1f} cm  -  {pah_val+2.2:.1f} cm"), border=0, ln=True, fill=True, align="L")
             pdf.ln(1)
             
             pdf.set_fill_color(254, 243, 199)
             pdf.set_text_color(146, 64, 14)
-            pdf.cell(0, 8, f"  >> 90% Probabilidad: {pah_val-5.3:.1f} cm  -  {pah_val+5.3:.1f} cm", border=0, ln=True, fill=True, align="L")
+            pdf.cell(0, 8, safe_text(f"  >> 90% Probabilidad: {pah_val-5.3:.1f} cm  -  {pah_val+5.3:.1f} cm"), border=0, ln=True, fill=True, align="L")
             
             pdf.ln(3)
             pdf.set_font(font_name, "", 11)
             pdf.set_text_color(100, 100, 100)
-            pdf.multi_cell(0, 5, "NOTA: La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas.", border=0, align="L")
+            pdf.multi_cell(0, 5, safe_text("NOTA: La genética (estatura de los padres) define entre el 70% y el 85% de su altura final. El 15% al 30% restante dependerá de factores ambientales controlables como la nutrición, la calidad del sueño y la prevención de sobrecargas físicas."), border=0, align="L")
             pdf.ln(3)
 
     df_plot = df_filtrado.dropna(subset=['M.O'])
@@ -323,102 +331,164 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
 
     # ESTRATEGIA DE ENTRENAMIENTO
-    pdf.set_y(135)
-    pdf.set_font(font_name, "", 18)
+    pdf.set_y(130)
+    pdf.set_font(font_name, "", 16)
     pdf.set_text_color(15, 23, 42)
-    pdf.cell(0, 8, "Estrategia de Entrenamiento Personalizada", ln=True, align="C")
-    pdf.ln(3)
+    pdf.cell(0, 7, safe_text("Estrategia de entrenamiento personalizada"), ln=True, align="C")
+    pdf.ln(2)
 
     if not data_jug.empty:
-        mo_val = data_jug['M.O'].values[0]
-        grt_val = data_jug['Gr.T'].values[0]
+        guidance = data_processor.build_training_guidance(
+            data_jug['M.O'].values[0],
+            data_jug['Gr.T'].values[0],
+            data_jug['% PHV'].values[0],
+        )
+        pdf.set_fill_color(*guidance['alerta_rgb_fill'])
+        pdf.set_text_color(*guidance['alerta_rgb_txt'])
+        pdf.set_font(font_name, "", 10.5)
+        pdf.multi_cell(
+            0, 4.5,
+            safe_text(
+                f"ESTATUS: {guidance['fase']} | "
+                f"{guidance['alerta_titulo']}: {guidance['alerta_texto']}"
+            ),
+            border=0, fill=True, align="C",
+        )
+        pdf.ln(1.5)
 
-        if pd.isna(mo_val):
-            fase = "DATOS INSUFICIENTES"
-            foco_f = "No se prescribe entrenamiento específico hasta contar con Maturity Offset válido."
-            foco_t = "Agendar nueva evaluación antropométrica completa."
-            riesgo = "No clasificar fase biológica ni riesgo de maduración con datos insuficientes."
-            c_fill = (241, 245, 249)
-            c_txt = (71, 85, 105)
-        elif mo_val < -1:
-            fase = "PRE-PHV (Fase Pre-Puberal)"
-            foco_f = "- Fuerza: Movimiento, estabilidad y mecánicas de aterrizaje.\n- Velocidad: Agilidad multidireccional y reacción.\n- Resistencia: Desarrollo aeróbico lúdico."
-            foco_t = "- Alta capacidad de aprendizaje motor.\n- Fomentar la exploración de diferentes posiciones."
-            riesgo = "Riesgo Bajo. La vulnerabilidad de crecimiento (apofisitis) iniciará al cruzar el 83% de la estatura adulta."
-            c_fill = (209, 250, 229) 
-            c_txt = (16, 185, 129)   
-        elif -1 <= mo_val <= 1:
-            fase = "CIRCA-PHV (Ventana del Estirón)"
-            foco_f = "- Fuerza: Mantenimiento. Core. Evitar cargas axiales.\n- Velocidad: Foco en técnica de carrera.\n- Prevención: Reducción de impactos intensos."
-            foco_t = "- Torpeza Adolescente: Paciencia con la regresión técnica.\n- Priorizar habilidades simples."
-            riesgo = "Riesgo MUY ALTO (apofisitis). El pico de riesgo ocurre al 91% de la estatura adulta."
-            c_fill = (254, 243, 199) 
-            c_txt = (217, 119, 6)    
-        else:
-            fase = "POST-PHV (Fase de Maduración Final)"
-            foco_f = "- Fuerza: Óptimo para hipertrofia. Potencia estructural.\n- Velocidad: Sprints intensivos.\n- Resistencia: Trabajo intervalado (HIIT)."
-            foco_t = "- Estabilización de palancas. Coordinación fina recuperada.\n- Especialización táctica posicional."
-            riesgo = "Riesgo muscular adulto. Foco en asimetrías articulares."
-            c_fill = (219, 234, 254) 
-            c_txt = (37, 99, 235)    
-
-        if pd.isna(grt_val):
-            alerta = "TASA DE CRECIMIENTO: Faltan datos previos. No asumir estabilidad: agendar medición en 3-4 meses."
-            a_fill = (241, 245, 249)
-            a_txt = (71, 85, 105)
-        elif grt_val >= 7.2:
-            alerta = f"CRECIMIENTO ACELERADO ({grt_val:.1f} cm/año): Estirón puberal intenso. Reducir impacto."
-            a_fill = (254, 226, 226)
-            a_txt = (220, 38, 38)
-        elif grt_val >= 5:
-            alerta = f"CRECIMIENTO MODERADO ({grt_val:.1f} cm/año): Fase del estirón. Monitorear fatiga articular."
-            a_fill = (254, 243, 199)
-            a_txt = (217, 119, 6)
-        else:
-            alerta = f"CRECIMIENTO ESTABLE ({grt_val:.1f} cm/año): Fase de meseta. Luz verde para cargas."
-            a_fill = (209, 250, 229)
-            a_txt = (16, 185, 129)
-
-        pdf.set_fill_color(*c_fill)
-        pdf.set_text_color(*c_txt)
-        pdf.set_font(font_name, "", 13)
-        pdf.cell(0, 8, f"ESTATUS: {fase}", border=0, ln=True, fill=True, align="C")
-        pdf.ln(1)
-
-        pdf.set_fill_color(*a_fill)
-        pdf.set_text_color(*a_txt)
-        pdf.set_font(font_name, "", 11)
-        pdf.multi_cell(0, 6, f"{alerta}", border=0, fill=True, align="C")
-        pdf.ln(3)
-
-        pdf.set_font(font_name, "", 12)
+        pdf.set_font(font_name, "", 9.5)
         pdf.set_text_color(71, 85, 105)
-        pdf.multi_cell(0, 5, f"Perfil de Riesgo: {riesgo}", border=0, align="C")
-        pdf.ln(5)
+        pdf.multi_cell(
+            0, 4.3,
+            safe_text(f"Perfil de riesgo: {guidance['riesgo_resumen']}"),
+            border=0, align="L",
+        )
+        pdf.ln(2)
 
         y_cols = pdf.get_y()
-        
+        pdf.set_font(font_name, "", 11)
+        pdf.set_text_color(15, 23, 42)
         pdf.set_xy(10, y_cols)
-        pdf.set_font(font_name, "", 15)
-        pdf.set_text_color(15, 23, 42)
-        pdf.cell(90, 6, "Foco Condicional", ln=0, align="C")
-        pdf.set_xy(10, y_cols + 8)
-        pdf.set_font(font_name, "", 11)
-        pdf.set_text_color(51, 65, 85)
-        pdf.multi_cell(90, 5, foco_f, border=0, align="L")
-        
+        pdf.cell(90, 5, safe_text("Foco Condicional"), ln=0, align="C")
         pdf.set_xy(105, y_cols)
-        pdf.set_font(font_name, "", 15)
-        pdf.set_text_color(15, 23, 42)
-        pdf.cell(95, 6, "Foco Técnico-Táctico", ln=0, align="C")
-        pdf.set_xy(105, y_cols + 8)
-        pdf.set_font(font_name, "", 11)
-        pdf.set_text_color(51, 65, 85)
-        pdf.multi_cell(95, 5, foco_t, border=0, align="L")
+        pdf.cell(95, 5, safe_text("Foco Técnico-Táctico"), ln=0, align="C")
 
+        focus_text = "\n".join(
+            f"- {label}: {text}"
+            for label, text in guidance['foco_condicional'].items()
+        )
+        technical_text = "\n".join(
+            f"- {text}" for text in guidance['foco_tecnico']
+        )
+        pdf.set_font(font_name, "", 9.5)
+        pdf.set_text_color(51, 65, 85)
+        pdf.set_xy(10, y_cols + 6)
+        pdf.multi_cell(90, 4.3, safe_text(focus_text), border=0, align="L")
+        focus_bottom = pdf.get_y()
+        pdf.set_xy(105, y_cols + 6)
+        pdf.multi_cell(95, 4.3, safe_text(technical_text), border=0, align="L")
+        pdf.set_y(max(focus_bottom, pdf.get_y()) + 2)
     else:
+        pdf.set_font(font_name, "", 12)
+        pdf.set_text_color(100, 100, 100)
+        pdf.multi_cell(
+            0, 6,
+            safe_text("Selecciona un jugador específico para ver la estrategia personalizada."),
+            align="C",
+        )
+
+    # =========================================================
+    # PÁGINA 4: CUIDADO FÍSICO Y PREVENCIÓN
+    # =========================================================
+    add_page_header("Cuidado Físico y Prevención de Lesiones")
+    if data_jug.empty:
         pdf.set_font(font_name, "", 13)
         pdf.set_text_color(100, 100, 100)
-        pdf.cell(0, 10, "Seleccione un jugador específico para ver las estrategias.", ln=True, align="C")
+        pdf.multi_cell(
+            0, 7,
+            safe_text("Selecciona un jugador específico para ver la estrategia personalizada."),
+            align="C",
+        )
+    else:
+        guidance = data_processor.build_training_guidance(
+            data_jug['M.O'].values[0],
+            data_jug['Gr.T'].values[0],
+            data_jug['% PHV'].values[0],
+        )
+        pdf.set_y(42)
+        pdf.set_font(font_name, "", 13)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(0, 7, safe_text(f"Etapa: {guidance['fase']}"), ln=True)
+
+        def draw_pdf_list_section(title, items):
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font(font_name, "", 11.5)
+            pdf.set_text_color(15, 23, 42)
+            pdf.cell(0, 6, safe_text(title), ln=True)
+            pdf.set_font(font_name, "", 9.5)
+            pdf.set_text_color(51, 65, 85)
+            for item in items:
+                pdf.set_x(pdf.l_margin)
+                pdf.multi_cell(0, 4.3, safe_text(f"- {item}"), border=0, align="L")
+            pdf.set_x(pdf.l_margin)
+            pdf.ln(2)
+
+        draw_pdf_list_section(
+            "Zonas más sensibles en esta etapa",
+            guidance['prevencion_zonas'],
+        )
+        draw_pdf_list_section(
+            "Pautas prácticas para cancha y gimnasio",
+            guidance['prevencion_pautas'],
+        )
+
+        pdf.set_font(font_name, "", 12)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(0, 7, safe_text("Guía rápida ante molestias (Semáforo)"), ln=True)
+
+        page_width = 190
+        gap = 4
+        card_width = (page_width - 2 * gap) / 3
+        card_x = 10
+        card_top = pdf.get_y() + 1
+        wrapped_cards = []
+        pdf.set_font(font_name, "", 9)
+        for item in guidance['semaforo']:
+            text = safe_text(item['texto'])
+            words = text.split()
+            lines = []
+            line = ""
+            for word in words:
+                candidate = f"{line} {word}".strip()
+                if line and pdf.get_string_width(candidate) > card_width - 7:
+                    lines.append(line)
+                    line = word
+                else:
+                    line = candidate
+            if line:
+                lines.append(line)
+            wrapped_cards.append((item, lines))
+
+        card_height = max(15 + len(lines) * 4.1 for _, lines in wrapped_cards)
+        for item, lines in wrapped_cards:
+            pdf.set_fill_color(*item['rgb_fill'])
+            pdf.set_draw_color(*item['rgb_fill'])
+            pdf.rect(card_x, card_top, card_width, card_height, style="F")
+            pdf.set_xy(card_x + 3, card_top + 3)
+            pdf.set_font(font_name, "", 10.5)
+            pdf.set_text_color(*item['rgb_txt'])
+            pdf.cell(card_width - 6, 5, safe_text(item['nombre']), ln=True)
+            pdf.set_xy(card_x + 3, card_top + 9)
+            pdf.set_font(font_name, "", 9)
+            pdf.set_text_color(51, 65, 85)
+            pdf.multi_cell(
+                card_width - 6, 4.1,
+                safe_text("\n".join(lines)),
+                border=0, align="L",
+            )
+            card_x += card_width + gap
+        pdf.set_y(card_top + card_height + 2)
+        if pdf.get_y() > 278:
+            raise ValueError("El contenido de prevención excede el espacio disponible en la página 4.")
 
     return bytes(pdf.output())
