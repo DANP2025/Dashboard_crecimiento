@@ -315,7 +315,9 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     # PÁGINA 3: MONITOR DE MADURACIÓN Y ESTRATEGIA
     # =========================================================
     add_page_header("Monitor de Maduración y Estrategia")
-    
+    pdf.set_auto_page_break(False)
+    pdf.c_margin = 0
+
     df_bar = df_filtrado.dropna(subset=['% PHV']).sort_values('Nombre y Apellido')
     if not df_bar.empty:
         y_max = max(105, df_bar['% PHV'].max() * 1.05)
@@ -326,16 +328,39 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         fig_b.add_hline(y=95, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
         fig_b.update_layout(width=960, height=400, title_x=0.5, plot_bgcolor='white', yaxis_range=[60, y_max], margin=dict(l=60, r=50, t=50, b=80), font=dict(size=16, family='Agency FB'))
         fig_b.update_yaxes(title_text="% PHA", title_font=dict(size=20, weight='bold'))
-        
         img_b_bytes = safe_render_fig(fig_b)
         pdf.image(BytesIO(img_b_bytes), x=10, y=45, w=190)
 
+    phase_fills = {
+        "PRE-PHV": (209, 250, 229),
+        "CIRCA-PHV": (254, 243, 199),
+        "POST-PHV": (219, 234, 254),
+        "DATOS INSUFICIENTES": (241, 245, 249),
+    }
+
+    def wrap_pdf_text(text, width):
+        lines = []
+        current_line = ""
+        for word in safe_text(text).split():
+            candidate = f"{current_line} {word}".strip()
+            if current_line and pdf.get_string_width(candidate) > width:
+                lines.append(current_line)
+                current_line = word
+            else:
+                current_line = candidate
+        if current_line:
+            lines.append(current_line)
+        return lines
+
+    def color_from_hex(color):
+        return tuple(int(color[index:index + 2], 16) for index in (1, 3, 5))
+
     # ESTRATEGIA DE ENTRENAMIENTO
-    pdf.set_y(130)
+    pdf.set_y(128)
     pdf.set_font(font_name, "", 16)
     pdf.set_text_color(15, 23, 42)
-    pdf.cell(0, 7, safe_text("Estrategia de entrenamiento personalizada"), ln=True, align="C")
-    pdf.ln(2)
+    pdf.cell(0, 7, safe_text("Estrategia de Entrenamiento Personalizada"), ln=True, align="C")
+    pdf.ln(1)
 
     if not data_jug.empty:
         guidance = data_processor.build_training_guidance(
@@ -343,51 +368,75 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             data_jug['Gr.T'].values[0],
             data_jug['% PHV'].values[0],
         )
+        pdf.set_fill_color(*phase_fills[guidance['fase']])
+        pdf.set_text_color(*color_from_hex(guidance['fase_hex']))
+        pdf.set_font(font_name, "", 11)
+        pdf.cell(
+            0, 7, safe_text(f"ESTATUS: {guidance['fase']}"),
+            border=0, ln=True, fill=True, align="C",
+        )
+        pdf.ln(1)
+
         pdf.set_fill_color(*guidance['alerta_rgb_fill'])
         pdf.set_text_color(*guidance['alerta_rgb_txt'])
         pdf.set_font(font_name, "", 10.5)
         pdf.multi_cell(
-            0, 4.5,
-            safe_text(
-                f"ESTATUS: {guidance['fase']} | "
-                f"{guidance['alerta_titulo']}: {guidance['alerta_texto']}"
-            ),
+            0, 4.4,
+            safe_text(f"{guidance['alerta_titulo']} - {guidance['alerta_texto']}"),
             border=0, fill=True, align="C",
         )
-        pdf.ln(1.5)
+        pdf.ln(1)
 
         pdf.set_font(font_name, "", 9.5)
         pdf.set_text_color(71, 85, 105)
         pdf.multi_cell(
-            0, 4.3,
+            0, 4.4,
             safe_text(f"Perfil de riesgo: {guidance['riesgo_resumen']}"),
             border=0, align="L",
         )
-        pdf.ln(2)
 
-        y_cols = pdf.get_y()
-        pdf.set_font(font_name, "", 11)
-        pdf.set_text_color(15, 23, 42)
-        pdf.set_xy(10, y_cols)
-        pdf.cell(90, 5, safe_text("Foco Condicional"), ln=0, align="C")
-        pdf.set_xy(105, y_cols)
-        pdf.cell(95, 5, safe_text("Foco Técnico-Táctico"), ln=0, align="C")
+        cards_top = max(pdf.get_y() + 2, 160)
+        cards_bottom = 272
+        cards_height = cards_bottom - cards_top
+        cards = [
+            (10, 94, "Foco Condicional", [
+                f"{label}: {text}"
+                for label, text in guidance['foco_condicional'].items()
+            ]),
+            (106, 94, "Foco Técnico-Táctico", guidance['foco_tecnico']),
+        ]
+        for x, width, title, paragraphs in cards:
+            pdf.set_fill_color(248, 250, 252)
+            pdf.set_draw_color(203, 213, 225)
+            pdf.rect(x, cards_top, width, cards_height, style="DF")
+            pdf.set_font(font_name, "", 12)
+            pdf.set_text_color(15, 23, 42)
+            pdf.set_xy(x + 3, cards_top + 4)
+            pdf.cell(width - 6, 7, safe_text(title), align="C")
 
-        focus_text = "\n".join(
-            f"- {label}: {text}"
-            for label, text in guidance['foco_condicional'].items()
-        )
-        technical_text = "\n".join(
-            f"- {text}" for text in guidance['foco_tecnico']
-        )
-        pdf.set_font(font_name, "", 9.5)
-        pdf.set_text_color(51, 65, 85)
-        pdf.set_xy(10, y_cols + 6)
-        pdf.multi_cell(90, 4.3, safe_text(focus_text), border=0, align="L")
-        focus_bottom = pdf.get_y()
-        pdf.set_xy(105, y_cols + 6)
-        pdf.multi_cell(95, 4.3, safe_text(technical_text), border=0, align="L")
-        pdf.set_y(max(focus_bottom, pdf.get_y()) + 2)
+            pdf.set_font(font_name, "", 11)
+            pdf.set_text_color(51, 65, 85)
+            text_width = width - 6
+            wrapped = [wrap_pdf_text(f"- {paragraph}", text_width) for paragraph in paragraphs]
+            line_height = 5.2
+            paragraph_gap = 1.5
+            text_height = sum(len(lines) * line_height for lines in wrapped)
+            text_height += max(0, len(wrapped) - 1) * paragraph_gap
+            content_top = cards_top + 12
+            content_bottom = cards_bottom - 4
+            available_height = content_bottom - content_top
+            if text_height > available_height:
+                raise ValueError(f"El contenido de {title} excede el espacio disponible en la página 3.")
+            y_text = content_top + (available_height - text_height) / 2
+            for lines in wrapped:
+                pdf.set_xy(x + 3, y_text)
+                pdf.multi_cell(
+                    text_width, line_height, safe_text("\n".join(lines)),
+                    border=0, align="L",
+                )
+                y_text = pdf.get_y() + paragraph_gap
+            if y_text - paragraph_gap > cards_bottom - 4:
+                raise ValueError(f"El contenido de {title} excede el límite inferior de la página 3.")
     else:
         pdf.set_font(font_name, "", 12)
         pdf.set_text_color(100, 100, 100)
@@ -401,6 +450,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     # PÁGINA 4: CUIDADO FÍSICO Y PREVENCIÓN
     # =========================================================
     add_page_header("Cuidado Físico y Prevención de Lesiones")
+    pdf.set_auto_page_break(False)
     if data_jug.empty:
         pdf.set_font(font_name, "", 13)
         pdf.set_text_color(100, 100, 100)
@@ -415,80 +465,89 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             data_jug['Gr.T'].values[0],
             data_jug['% PHV'].values[0],
         )
-        pdf.set_y(42)
-        pdf.set_font(font_name, "", 13)
-        pdf.set_text_color(15, 23, 42)
-        pdf.cell(0, 7, safe_text(f"Etapa: {guidance['fase']}"), ln=True)
 
-        def draw_pdf_list_section(title, items):
-            pdf.set_x(pdf.l_margin)
-            pdf.set_font(font_name, "", 11.5)
+        pdf.set_fill_color(*phase_fills[guidance['fase']])
+        pdf.set_text_color(*color_from_hex(guidance['fase_hex']))
+        pdf.set_font(font_name, "", 12)
+        pdf.rect(10, 42, 190, 10, style="F")
+        pdf.set_xy(12, 43)
+        pdf.cell(186, 8, safe_text(f"ESTATUS: {guidance['fase']}"), align="C")
+
+        def draw_list_card(title, items, top, height):
+            x, width = 10, 190
+            pdf.set_fill_color(248, 250, 252)
+            pdf.set_draw_color(203, 213, 225)
+            pdf.rect(x, top, width, height, style="DF")
+            pdf.set_font(font_name, "", 12.5)
             pdf.set_text_color(15, 23, 42)
-            pdf.cell(0, 6, safe_text(title), ln=True)
-            pdf.set_font(font_name, "", 9.5)
-            pdf.set_text_color(51, 65, 85)
-            for item in items:
-                pdf.set_x(pdf.l_margin)
-                pdf.multi_cell(0, 4.3, safe_text(f"- {item}"), border=0, align="L")
-            pdf.set_x(pdf.l_margin)
-            pdf.ln(2)
+            pdf.set_xy(x + 5, top + 4)
+            pdf.cell(width - 10, 7, safe_text(title))
 
-        draw_pdf_list_section(
+            pdf.set_font(font_name, "", 12)
+            pdf.set_text_color(51, 65, 85)
+            line_height = 5.5
+            text_width = width - 10
+            wrapped = [wrap_pdf_text(f"- {item}", text_width) for item in items]
+            paragraph_gap = 1.2
+            text_height = sum(len(lines) * line_height for lines in wrapped)
+            text_height += max(0, len(wrapped) - 1) * paragraph_gap
+            content_top = top + 13
+            content_bottom = top + height - 4
+            available_height = content_bottom - content_top
+            if text_height > available_height:
+                raise ValueError(f"El contenido de {title} excede el espacio asignado en la página 4.")
+            y_text = content_top + (available_height - text_height) / 2
+            for lines in wrapped:
+                pdf.set_xy(x + 5, y_text)
+                pdf.multi_cell(
+                    text_width, line_height, safe_text("\n".join(lines)),
+                    border=0, align="L",
+                )
+                y_text = pdf.get_y() + paragraph_gap
+
+        draw_list_card(
             "Zonas más sensibles en esta etapa",
             guidance['prevencion_zonas'],
+            top=56,
+            height=55,
         )
-        draw_pdf_list_section(
-            "Pautas prácticas para cancha y gimnasio",
+        draw_list_card(
+            "Recomendaciones de carga y seguimiento",
             guidance['prevencion_pautas'],
+            top=115,
+            height=70,
         )
 
-        pdf.set_font(font_name, "", 12)
+        pdf.set_font(font_name, "", 13)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(0, 7, safe_text("Guía rápida ante molestias (Semáforo)"), ln=True)
+        pdf.set_xy(10, 188)
+        pdf.cell(190, 7, safe_text("Guía rápida ante molestias (Semáforo)"))
 
-        page_width = 190
-        gap = 4
-        card_width = (page_width - 2 * gap) / 3
-        card_x = 10
-        card_top = pdf.get_y() + 1
-        wrapped_cards = []
-        pdf.set_font(font_name, "", 9)
+        pdf.set_font(font_name, "", 11.5)
+        line_height = 5.3
+        bar_x, bar_width, bar_gap = 10, 190, 2
+        bar_y = 197
         for item in guidance['semaforo']:
-            text = safe_text(item['texto'])
-            words = text.split()
-            lines = []
-            line = ""
-            for word in words:
-                candidate = f"{line} {word}".strip()
-                if line and pdf.get_string_width(candidate) > card_width - 7:
-                    lines.append(line)
-                    line = word
-                else:
-                    line = candidate
-            if line:
-                lines.append(line)
-            wrapped_cards.append((item, lines))
-
-        card_height = max(15 + len(lines) * 4.1 for _, lines in wrapped_cards)
-        for item, lines in wrapped_cards:
+            text_lines = wrap_pdf_text(item['texto'], bar_width - 32)
+            bar_height = max(21, 8 + len(text_lines) * line_height + 4)
             pdf.set_fill_color(*item['rgb_fill'])
-            pdf.set_draw_color(*item['rgb_fill'])
-            pdf.rect(card_x, card_top, card_width, card_height, style="F")
-            pdf.set_xy(card_x + 3, card_top + 3)
-            pdf.set_font(font_name, "", 10.5)
+            pdf.rect(bar_x, bar_y, bar_width, bar_height, style="F")
+            pdf.set_fill_color(*item['accent_rgb'])
+            pdf.rect(bar_x, bar_y, 4, bar_height, style="F")
+            pdf.set_font(font_name, "", 12)
             pdf.set_text_color(*item['rgb_txt'])
-            pdf.cell(card_width - 6, 5, safe_text(item['nombre']), ln=True)
-            pdf.set_xy(card_x + 3, card_top + 9)
-            pdf.set_font(font_name, "", 9)
+            pdf.set_xy(bar_x + 6, bar_y + 2)
+            pdf.cell(22, 6, safe_text(item['nombre']))
+            pdf.set_font(font_name, "", 11.5)
             pdf.set_text_color(51, 65, 85)
+            pdf.set_xy(bar_x + 28, bar_y + 2)
             pdf.multi_cell(
-                card_width - 6, 4.1,
-                safe_text("\n".join(lines)),
+                bar_width - 32, line_height, safe_text("\n".join(text_lines)),
                 border=0, align="L",
             )
-            card_x += card_width + gap
-        pdf.set_y(card_top + card_height + 2)
-        if pdf.get_y() > 278:
-            raise ValueError("El contenido de prevención excede el espacio disponible en la página 4.")
+            bar_y += bar_height + bar_gap
+
+        if bar_y - bar_gap > 274:
+            raise ValueError("El semáforo excede el límite inferior de la página 4.")
 
     return bytes(pdf.output())

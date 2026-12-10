@@ -527,7 +527,7 @@ if not df_latest.empty:
             <div style="background-color: #F8F9FA; border: 1px solid #E2E8F0; padding: 20px; border-radius: 10px; margin-bottom: 25px;">
                 <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 10px;">TASA DE CRECIMIENTO Y CUIDADO FÍSICO</h4>
                 <p style="font-size: 1.3rem; color: #333; font-family: 'Agency FB'; margin-bottom: 15px;"><b>Perfil de riesgo:</b> {html.escape(guidance['riesgo_resumen'])}</p>
-                <p style="font-size: 1.3rem; font-family: 'Agency FB'; margin-bottom: 0; color: {guidance['alerta_hex']};"><b>{html.escape(guidance['alerta_titulo'])}:</b> {html.escape(guidance['alerta_texto'])}</p>
+                <p style="font-size: 1.3rem; font-family: 'Agency FB'; margin-bottom: 0; color: {guidance['alerta_hex']};"><b>{html.escape(guidance['alerta_titulo'])}</b> - {html.escape(guidance['alerta_texto'])}</p>
             </div>
             """, unsafe_allow_html=True)
 
@@ -580,7 +580,7 @@ if not df_latest.empty:
                         <ul style="font-size: 1.15rem; color: #475569;">{zones}</ul>
                     </div>
                     <div style="flex: 1; min-width: 300px;">
-                        <h4 style="color: #0F172A; font-size: 1.6rem;">Pautas prácticas para cancha y gimnasio</h4>
+                        <h4 style="color: #0F172A; font-size: 1.6rem;">Recomendaciones de carga y seguimiento</h4>
                         <ul style="font-size: 1.15rem; color: #475569;">{practical}</ul>
                     </div>
                 </div>

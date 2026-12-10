@@ -167,30 +167,39 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
         ]
         risk = "No se clasifica la fase biológica ni se prescribe entrenamiento específico con datos insuficientes."
         sensitive_zones = ["La etapa no se puede determinar hasta completar la evaluación antropométrica."]
+        practical_guidance = [
+            "Completar la evaluación antropométrica antes de definir pautas individuales de entrenamiento.",
+        ]
         phase_color = "#64748B"
     elif mo_val < -1:
         phase = "PRE-PHV"
         conditional_focus = {
-            "Fuerza": "Desarrollar adaptaciones neuromusculares con sentadilla, bisagra, empuje y tracción con peso corporal o cargas bajas supervisadas. Practicar saltos de ciclo estiramiento-acortamiento (CEA) lento y de bajo impacto, con aterrizajes alineados y sin valgo de rodilla. Usar variantes de aductores en palanca corta.",
+            "Fuerza": "Desarrollar adaptaciones neuromusculares con sentadilla, bisagra, empuje y tracción con peso corporal o cargas bajas supervisadas. Practicar saltos de ciclo estiramiento-acortamiento (CEA) lento y de bajo impacto, con aterrizajes alineados y sin valgo de rodilla. Incluir ejercicios progresivos de baja carga para fortalecer cadera, ingle y zona media, cuidando las placas de crecimiento abiertas.",
             "Velocidad": "Priorizar frecuencia de paso, aceleración corta, agilidad multidireccional y reacción.",
             "Resistencia": "Integrar el trabajo aeróbico en juegos reducidos con pelota.",
         }
         technical_focus = [
             "Aprovechar la facilidad para aprender movimientos nuevos y afianzar habilidades técnicas variadas.",
-            "Practicar controles, pases y pateo/remates en situaciones cambiantes de cancha.",
+            "Practicar controles, pases y remates en situaciones cambiantes de cancha.",
         ]
-        risk = "Etapa de preparación: conviene consolidar coordinación, aterrizajes y hábitos de movimiento antes del estirón."
+        risk = "Etapa de preparación: conviene consolidar coordinación, aterrizajes y hábitos de movimiento adecuados para el crecimiento actual."
         sensitive_zones = [
             "Talón: zona de inserción del tendón de Aquiles.",
             "Cara anterior de la rodilla: debajo de la rótula.",
             "Espina Ilíaca Anteroinferior (EIAI): zona delantera de la cadera donde inserta el cuádriceps.",
         ]
+        practical_guidance = [
+            "Reevaluar cada 3 a 6 meses, o antes si aparece dolor persistente o cambia la mecánica de carrera o salto.",
+            "El entrenamiento de fuerza bien supervisado y progresivo fortalece el tejido óseo sin afectar el crecimiento normal.",
+            "Priorizar ejercicios progresivos y de baja carga para cadera, ingle y zona media, cuidando las placas de crecimiento abiertas.",
+            "No minimizar molestias ni atribuirlas a un dolor normal de crecimiento.",
+        ]
         phase_color = "#10B981"
     elif mo_val <= 1:
         phase = "CIRCA-PHV"
         conditional_focus = {
-            "Fuerza": "Ajustar el trabajo a los cambios del crecimiento, con pesos libres moderados, control lumbopélvico y zona media. Evitar cargas axiales máximas y sobrecargas excéntricas agresivas. Progresar hacia saltos de CEA mixto con apoyos de calidad y variantes de aductores en palanca corta.",
-            "Velocidad": "Enfocar la mecánica de carrera, aceleración/desaceleración y cambios de dirección (COD) técnicos. Si el crecimiento está acelerado, reducir entre 20 y 40% las cargas de tracción explosiva máxima.",
+            "Fuerza": "Periodizar según el crecimiento: usar pesos libres moderados, control lumbopélvico y de zona media; evitar cargas axiales máximas y sobrecargas excéntricas agresivas. Progresar a saltos de CEA mixto con apoyos de calidad. Sostener fortalecimiento controlado de cadera, ingle y zona media con cargas moderadas para proteger la pelvis durante el estirón.",
+            "Velocidad": "Trabajar mecánica de carrera, aceleración/desaceleración y cambios de dirección (COD) técnicos. Si el crecimiento se acelera, reducir entre 20 y 40% las cargas de tracción explosiva máxima.",
             "Resistencia": "Usar trabajo aeróbico e intermitente controlado en juegos reducidos, evitando la fatiga que degrade la mecánica.",
         }
         technical_focus = [
@@ -203,11 +212,18 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "Tuberosidad isquiática: zona baja del glúteo donde insertan los isquiotibiales, exigida en sprints y frenados.",
             "Zona lumbar baja, rodilla y talón.",
         ]
+        practical_guidance = [
+            "Reevaluar cada 3 a 6 meses (idealmente cada 3 meses mientras dure el estirón rápido).",
+            "El entrenamiento de fuerza bien supervisado y dosificado acompaña el desarrollo óseo sin frenar el crecimiento.",
+            "Priorizar fortalecimiento controlado de cadera, ingle y zona media con cargas moderadas para proteger la pelvis.",
+            "Si la velocidad de crecimiento es acelerada, reducir entre un 20% y un 40% las cargas de tracción explosiva máxima.",
+            "No minimizar molestias en ingle, cadera, rodilla o talón como dolor normal de crecimiento.",
+        ]
         phase_color = "#F59E0B"
     else:
         phase = "POST-PHV"
         conditional_focus = {
-            "Fuerza": "Desarrollar fuerza estructural, hipertrofia y potencia con entrenamiento combinado: pesos libres en vectores verticales y horizontales junto con pliometría de CEA rápido para mejorar el stiffness y acortar los tiempos de contacto. Fortalecer de forma simétrica, con isometrías y trabajo excéntrico, aductores, flexores de cadera, isquiotibiales y zona media.",
+            "Fuerza": "Desarrollar fuerza estructural, hipertrofia y potencia con entrenamiento combinado: pesos libres en vectores verticales y horizontales junto con pliometría de CEA rápido para mejorar el stiffness y acortar los tiempos de contacto. Sumar fortalecimiento específico de aductores, flexores de cadera, isquiotibiales y zona media.",
             "Velocidad": "Combinar fuerza con sprint y pliometría; incluir sprint máximo, aceleración/desaceleración y cambios de dirección (COD) reactivos.",
             "Resistencia": "Desarrollar resistencia específica con entrenamiento interválico de alta intensidad (HIIT) y esfuerzos repetidos similares a los del partido.",
         }
@@ -215,18 +231,24 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "Consolidar la coordinación y la velocidad de ejecución en tareas específicas de cancha.",
             "Progresar la especialización táctica y las demandas propias de cada posición.",
         ]
-        risk = "Con el crecimiento más avanzado, prestar atención a asimetrías y a la progresión de las cargas musculares y tendinosas."
+        risk = "Con el crecimiento más avanzado, prestar atención a las diferencias de fuerza entre grupos musculares y a la progresión de las cargas tendinosas."
         sensitive_zones = [
             "Sínfisis del pubis: unión delantera de la pelvis entre aductores y abdominales; termina de cerrarse hacia la adultez temprana.",
             "Espina Ilíaca Anterosuperior (EIAS): saliente lateral delantera de la cadera.",
             "Cresta Ilíaca: borde superior del hueso de la cadera.",
-            "Musculatura y tendones: isquiotibiales y aductores ante asimetrías.",
+            "Musculatura y tendones: isquiotibiales y aductores si hay diferencias de fuerza o molestias.",
+        ]
+        practical_guidance = [
+            "Reevaluar cada 3 a 6 meses, o antes si aparece dolor persistente o cambia la mecánica.",
+            "Dosificar de forma gradual los aumentos de carga semanal en los entrenamientos, cuidando la tolerancia de la zona del pubis y la cadera.",
+            "Consolidar el fortalecimiento específico de cadera, aductores, isquiotibiales y zona media para sostener exigencias competitivas altas.",
+            "No subestimar dolores púbicos persistentes: aunque casi terminó el crecimiento en altura, la pelvis completa su maduración hacia la adultez temprana.",
         ]
         phase_color = "#3B82F6"
 
     if pd.isna(grt_val):
         alert_title = "TASA DE CRECIMIENTO: FALTAN DATOS"
-        alert_text = "No asumir estabilidad. Completar mediciones previas y reevaluar en 3 a 6 meses."
+        alert_text = "No asumir estabilidad. Faltan datos previos: completar mediciones y reevaluar en 3 a 6 meses."
         alert_hex = "#64748B"
         alert_fill = (241, 245, 249)
         alert_text_rgb = (71, 85, 105)
@@ -255,27 +277,23 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "nombre": "VERDE",
             "rgb_fill": (209, 250, 229),
             "rgb_txt": (22, 101, 52),
-            "texto": "Molestia leve después de la sesión, sin renguera: reducir entre 30 y 50% los saltos, sprints y remates durante 2 semanas.",
+            "accent_rgb": (16, 185, 129),
+            "texto": "Molestia leve después de la sesión, sin renguera: reducir entre 30 y 50% el volumen de saltos, sprints y remates durante dos semanas, con seguimiento cercano.",
         },
         {
             "nombre": "AMARILLO",
             "rgb_fill": (254, 243, 199),
             "rgb_txt": (146, 64, 14),
+            "accent_rgb": (245, 158, 11),
             "texto": "Dolor moderado o persistente al trotar, hacer cambios de dirección o patear: reposo relativo de 2 a 4 semanas, evaluación médica o kinesiológica y vuelta gradual sin dolor.",
         },
         {
             "nombre": "ROJO",
             "rgb_fill": (254, 226, 226),
             "rgb_txt": (153, 27, 27),
+            "accent_rgb": (239, 68, 68),
             "texto": "Dolor agudo y súbito con dificultad para apoyar o caminar: detener la actividad y consultar a traumatología con urgencia.",
         },
-    ]
-    practical_guidance = [
-        "Reevaluar cada 3 a 6 meses y antes si aparece dolor persistente o cambia la mecánica.",
-        "En PRE-PHV y CIRCA-PHV, explicar a las familias que la fuerza bien supervisada no frena el crecimiento: fortalece los huesos.",
-        "Con placas de crecimiento abiertas, elegir variantes de aductores en palanca corta, como Copenhague con apoyo cercano a la rodilla.",
-        "No minimizar molestias ni atribuirlas a un \"dolor normal de crecimiento\".",
-        "En POST-PHV, progresar gradualmente el pateo y la palanca larga si hay sensibilidad en la zona del pubis.",
     ]
     if not pd.isna(mo_val) and -1 <= mo_val <= 1 and not pd.isna(grt_val) and grt_val >= 7.2:
         risk += " El crecimiento acelerado requiere especial cuidado con las tracciones explosivas máximas."
