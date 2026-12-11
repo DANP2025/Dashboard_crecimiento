@@ -163,24 +163,26 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "Resistencia": "No se prescribe trabajo específico de resistencia hasta completar la evaluación antropométrica.",
         }
         technical_focus = [
-            "Completar la evaluación antropométrica antes de clasificar la fase biológica o definir una estrategia individual.",
+            ("EVALUACIÓN PENDIENTE", "Agendar evaluación antropométrica completa para definir la etapa madurativa del jugador."),
+            ("CONTINUIDAD GRUPAL", "Mantener las tareas técnico-tácticas habituales del grupo observando la tolerancia individual a las cargas."),
         ]
         risk = "No se clasifica la fase biológica ni se prescribe entrenamiento específico con datos insuficientes."
         sensitive_zones = ["La etapa no se puede determinar hasta completar la evaluación antropométrica."]
         practical_guidance = [
-            "Completar la evaluación antropométrica antes de definir pautas individuales de entrenamiento.",
+            "Completar la evaluación antropométrica y observar la tolerancia individual de los aductores a las cargas.",
         ]
         phase_color = "#64748B"
     elif mo_val < -1:
         phase = "PRE-PHV"
         conditional_focus = {
-            "Fuerza": "Desarrollar adaptaciones neuromusculares con sentadilla, bisagra, empuje y tracción con peso corporal o cargas bajas supervisadas. Practicar saltos de ciclo estiramiento-acortamiento (CEA) lento y de bajo impacto, con aterrizajes alineados y sin valgo de rodilla. Incluir ejercicios progresivos de baja carga para fortalecer cadera, ingle y zona media, cuidando las placas de crecimiento abiertas.",
+            "Fuerza": "Desarrollar fuerza con sentadillas, bisagras, empujes y tracciones usando el peso corporal o cargas bajas supervisadas. Practicar saltos de bajo impacto y aterrizajes alineados. Fortalecer de forma progresiva la cadera, los aductores y la zona media, cuidando las placas de crecimiento abiertas.",
             "Velocidad": "Priorizar frecuencia de paso, aceleración corta, agilidad multidireccional y reacción.",
             "Resistencia": "Integrar el trabajo aeróbico en juegos reducidos con pelota.",
         }
         technical_focus = [
-            "Aprovechar la facilidad para aprender movimientos nuevos y afianzar habilidades técnicas variadas.",
-            "Practicar controles, pases y remates en situaciones cambiantes de cancha.",
+            ("APRENDIZAJE MOTOR", "Aprovechar la alta plasticidad del sistema nervioso para incorporar movimientos nuevos y afianzar habilidades técnicas variadas."),
+            ("VERSATILIDAD POSICIONAL", "Fomentar la rotación por distintos puestos en cancha para evitar la especialización prematura y enriquecer la lectura del juego."),
+            ("TOMA DE DECISIÓN", "Practicar controles orientados, pases y remates en juegos reducidos y situaciones cambiantes sin depender de la ventaja física."),
         ]
         risk = "Etapa de preparación: conviene consolidar coordinación, aterrizajes y hábitos de movimiento adecuados para el crecimiento actual."
         sensitive_zones = [
@@ -191,20 +193,21 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
         practical_guidance = [
             "Reevaluar cada 3 a 6 meses, o antes si aparece dolor persistente o cambia la mecánica de carrera o salto.",
             "El entrenamiento de fuerza bien supervisado y progresivo fortalece el tejido óseo sin afectar el crecimiento normal.",
-            "Priorizar ejercicios progresivos y de baja carga para cadera, ingle y zona media, cuidando las placas de crecimiento abiertas.",
+            "Priorizar ejercicios progresivos y de baja carga para cadera, aductores y zona media, cuidando las placas de crecimiento abiertas.",
             "No minimizar molestias ni atribuirlas a un dolor normal de crecimiento.",
         ]
         phase_color = "#10B981"
     elif mo_val <= 1:
         phase = "CIRCA-PHV"
         conditional_focus = {
-            "Fuerza": "Periodizar según el crecimiento: usar pesos libres moderados, control lumbopélvico y de zona media; evitar cargas axiales máximas y sobrecargas excéntricas agresivas. Progresar a saltos de CEA mixto con apoyos de calidad. Sostener fortalecimiento controlado de cadera, ingle y zona media con cargas moderadas para proteger la pelvis durante el estirón.",
+            "Fuerza": "Ajustar el trabajo al crecimiento con pesos libres moderados y buen control de la pelvis y la zona media. Evitar cargas máximas y sobrecargas excéntricas agresivas. Progresar a saltos mixtos con apoyos de calidad y fortalecer de forma controlada la cadera, los aductores y la zona media.",
             "Velocidad": "Trabajar mecánica de carrera, aceleración/desaceleración y cambios de dirección (COD) técnicos. Si el crecimiento se acelera, reducir entre 20 y 40% las cargas de tracción explosiva máxima.",
             "Resistencia": "Usar trabajo aeróbico e intermitente controlado en juegos reducidos, evitando la fatiga que degrade la mecánica.",
         }
         technical_focus = [
-            "Tener paciencia ante cambios temporales de coordinación durante el estirón.",
-            "Priorizar habilidades técnicas simples y decisiones de juego claras cuando haya fatiga o molestias.",
+            ("READAPTACIÓN COORDINATIVA", "Acompañar con paciencia desajustes transitorios de coordinación durante el estirón, reforzando la calidad técnica del gesto."),
+            ("SIMPLICIDAD TÁCTICA", "Priorizar la orientación corporal previa al control y resoluciones simples mientras la coordinación se estabiliza."),
+            ("DESAFÍO EQUILIBRADO", "Alternar tareas por madurez biológica para resolver desde lo técnico y táctico, evitando apoyarse solo en la diferencia física."),
         ]
         risk = "Durante el estirón pueden cambiar la coordinación y la tolerancia de los tejidos; ajustar la carga según el crecimiento y las molestias."
         sensitive_zones = [
@@ -215,21 +218,22 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
         practical_guidance = [
             "Reevaluar cada 3 a 6 meses (idealmente cada 3 meses mientras dure el estirón rápido).",
             "El entrenamiento de fuerza bien supervisado y dosificado acompaña el desarrollo óseo sin frenar el crecimiento.",
-            "Priorizar fortalecimiento controlado de cadera, ingle y zona media con cargas moderadas para proteger la pelvis.",
+            "Priorizar el fortalecimiento controlado de cadera, aductores y zona media con cargas moderadas para proteger la pelvis.",
             "Si la velocidad de crecimiento es acelerada, reducir entre un 20% y un 40% las cargas de tracción explosiva máxima.",
-            "No minimizar molestias en ingle, cadera, rodilla o talón como dolor normal de crecimiento.",
+            "No minimizar molestias en aductores, cadera, rodilla o talón como dolor normal de crecimiento.",
         ]
         phase_color = "#F59E0B"
     else:
         phase = "POST-PHV"
         conditional_focus = {
-            "Fuerza": "Desarrollar fuerza estructural, hipertrofia y potencia con entrenamiento combinado: pesos libres en vectores verticales y horizontales junto con pliometría de CEA rápido para mejorar el stiffness y acortar los tiempos de contacto. Sumar fortalecimiento específico de aductores, flexores de cadera, isquiotibiales y zona media.",
+            "Fuerza": "Desarrollar fuerza, masa muscular y potencia con pesos libres en distintas direcciones y saltos rápidos para mejorar la reactividad. Fortalecer también los aductores, los flexores de cadera, los isquiotibiales y la zona media.",
             "Velocidad": "Combinar fuerza con sprint y pliometría; incluir sprint máximo, aceleración/desaceleración y cambios de dirección (COD) reactivos.",
-            "Resistencia": "Desarrollar resistencia específica con entrenamiento interválico de alta intensidad (HIIT) y esfuerzos repetidos similares a los del partido.",
+            "Resistencia": "Desarrollar resistencia específica con intervalos de alta intensidad (HIIT) y esfuerzos repetidos similares a los del partido.",
         }
         technical_focus = [
-            "Consolidar la coordinación y la velocidad de ejecución en tareas específicas de cancha.",
-            "Progresar la especialización táctica y las demandas propias de cada posición.",
+            ("PRECISIÓN A ALTA VELOCIDAD", "Consolidar controles bajo presión, pases tensos, remates y cambios de dirección integrados al ritmo real de juego."),
+            ("ESPECIALIZACIÓN TÁCTICA", "Profundizar conceptos colectivos, duelos y toma de decisiones exigentes según las demandas propias del puesto."),
+            ("EFICACIA BAJO FATIGA", "Sostener la calidad técnica y la lectura táctica en escenarios competitivos intensos con menor margen de tiempo y espacio."),
         ]
         risk = "Con el crecimiento más avanzado, prestar atención a las diferencias de fuerza entre grupos musculares y a la progresión de las cargas tendinosas."
         sensitive_zones = [
@@ -278,21 +282,21 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "rgb_fill": (209, 250, 229),
             "rgb_txt": (22, 101, 52),
             "accent_rgb": (16, 185, 129),
-            "texto": "Molestia leve después de la sesión, sin renguera: reducir entre 30 y 50% el volumen de saltos, sprints y remates durante dos semanas, con seguimiento cercano.",
+            "texto": "Molestia leve después de la sesión, sin alteración de la marcha: reducir entre 30 y 50% el volumen de saltos, sprints y remates durante dos semanas, con seguimiento cercano.",
         },
         {
             "nombre": "AMARILLO",
             "rgb_fill": (254, 243, 199),
             "rgb_txt": (146, 64, 14),
             "accent_rgb": (245, 158, 11),
-            "texto": "Dolor moderado o persistente al trotar, hacer cambios de dirección o patear: reposo relativo de 2 a 4 semanas, evaluación médica o kinesiológica y vuelta gradual sin dolor.",
+            "texto": "Dolor moderado o persistente al trotar, realizar cambios de dirección o patear: suspender temporalmente las acciones de impacto y realizar evaluación médica o kinesiológica para definir el manejo de cargas.",
         },
         {
             "nombre": "ROJO",
             "rgb_fill": (254, 226, 226),
             "rgb_txt": (153, 27, 27),
             "accent_rgb": (239, 68, 68),
-            "texto": "Dolor agudo y súbito con dificultad para apoyar o caminar: detener la actividad y consultar a traumatología con urgencia.",
+            "texto": "Dolor agudo y súbito con dificultad para apoyar o caminar: detener la actividad deportiva y asistir obligatoriamente a consulta con médico o kinesiólogo.",
         },
     ]
     if not pd.isna(mo_val) and -1 <= mo_val <= 1 and not pd.isna(grt_val) and grt_val >= 7.2:

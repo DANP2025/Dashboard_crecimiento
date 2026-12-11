@@ -547,12 +547,16 @@ if not df_latest.empty:
                 """, unsafe_allow_html=True)
             with c2:
                 technical_items = "".join(
-                    f"<li>{html.escape(text)}</li>" for text in guidance['foco_tecnico']
+                    f"""<li style="margin-bottom: 12px;">
+                        <span style="display: block; color: #1D4ED8; font-weight: 700;">{html.escape(subtitle)}</span>
+                        <span style="display: block; text-align: justify;">{html.escape(description)}</span>
+                    </li>"""
+                    for subtitle, description in guidance['foco_tecnico']
                 )
                 st.markdown(f"""
                 <div class="kpi-card" style="height: 100%; border-left-color: #3B82F6;">
                     <h4 style="color: #0F172A; font-size: 1.8rem; font-weight: 800; margin-top: 0; margin-bottom: 15px;">FOCO TÉCNICO-TÁCTICO</h4>
-                    <div style="font-size: 1.25rem; color: #475569; font-family: 'Agency FB'; line-height: 1.4;">
+                    <div style="font-size: 1.25rem; color: #475569; font-family: 'Agency FB'; line-height: 1.4; text-align: justify;">
                         <ul>{technical_items}</ul>
                     </div>
                 </div>

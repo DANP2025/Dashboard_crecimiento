@@ -399,43 +399,45 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         cards_bottom = 272
         cards_height = cards_bottom - cards_top
         cards = [
-            (10, 94, "Foco Condicional", [
-                f"{label}: {text}"
-                for label, text in guidance['foco_condicional'].items()
-            ]),
+            (
+                10, 94, "Foco Condicional",
+                list(guidance['foco_condicional'].items()),
+            ),
             (106, 94, "Foco Técnico-Táctico", guidance['foco_tecnico']),
         ]
-        for x, width, title, paragraphs in cards:
+        for x, width, title, items in cards:
             pdf.set_fill_color(248, 250, 252)
             pdf.set_draw_color(203, 213, 225)
             pdf.rect(x, cards_top, width, cards_height, style="DF")
+            pdf.set_fill_color(239, 246, 255)
+            pdf.rect(x, cards_top, width, 11, style="F")
+            pdf.set_fill_color(59, 130, 246)
+            pdf.rect(x, cards_top, 1.5, 11, style="F")
             pdf.set_font(font_name, "", 12)
-            pdf.set_text_color(15, 23, 42)
-            pdf.set_xy(x + 3, cards_top + 4)
-            pdf.cell(width - 6, 7, safe_text(title), align="C")
+            pdf.set_text_color(30, 58, 138)
+            pdf.set_xy(x + 4, cards_top + 2)
+            pdf.cell(width - 8, 7, safe_text(title), align="C")
 
-            pdf.set_font(font_name, "", 11)
-            pdf.set_text_color(51, 65, 85)
-            text_width = width - 6
-            wrapped = [wrap_pdf_text(f"- {paragraph}", text_width) for paragraph in paragraphs]
-            line_height = 5.2
-            paragraph_gap = 1.5
-            text_height = sum(len(lines) * line_height for lines in wrapped)
-            text_height += max(0, len(wrapped) - 1) * paragraph_gap
-            content_top = cards_top + 12
-            content_bottom = cards_bottom - 4
-            available_height = content_bottom - content_top
-            if text_height > available_height:
-                raise ValueError(f"El contenido de {title} excede el espacio disponible en la página 3.")
-            y_text = content_top + (available_height - text_height) / 2
-            for lines in wrapped:
-                pdf.set_xy(x + 3, y_text)
+            y_text = cards_top + 14
+            text_width = width - 8
+            for subtitle, description in items:
+                pdf.set_font(font_name, "", 10.5)
+                pdf.set_text_color(30, 58, 138)
+                pdf.set_fill_color(224, 242, 254)
+                pdf.set_xy(x + 4, y_text)
+                pdf.cell(text_width, 5.2, safe_text(subtitle), border=0, fill=True)
+                y_text = pdf.get_y() + 5.2 + 0.6
+
+                pdf.set_font(font_name, "", 9.5)
+                pdf.set_text_color(51, 65, 85)
+                line_height = 4.5
+                pdf.set_xy(x + 4, y_text)
                 pdf.multi_cell(
-                    text_width, line_height, safe_text("\n".join(lines)),
-                    border=0, align="L",
+                    text_width, line_height, safe_text(description),
+                    border=0, align="J",
                 )
-                y_text = pdf.get_y() + paragraph_gap
-            if y_text - paragraph_gap > cards_bottom - 4:
+                y_text = pdf.get_y() + 1.2
+            if y_text - 1.2 > cards_bottom - 4:
                 raise ValueError(f"El contenido de {title} excede el límite inferior de la página 3.")
     else:
         pdf.set_font(font_name, "", 12)
@@ -483,12 +485,12 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.set_xy(x + 5, top + 4)
             pdf.cell(width - 10, 7, safe_text(title))
 
-            pdf.set_font(font_name, "", 12)
+            pdf.set_font(font_name, "", 10.5)
             pdf.set_text_color(51, 65, 85)
-            line_height = 5.5
+            line_height = 4.6
             text_width = width - 10
             wrapped = [wrap_pdf_text(f"- {item}", text_width) for item in items]
-            paragraph_gap = 1.2
+            paragraph_gap = 0.8
             text_height = sum(len(lines) * line_height for lines in wrapped)
             text_height += max(0, len(wrapped) - 1) * paragraph_gap
             content_top = top + 13
@@ -523,13 +525,13 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.set_xy(10, 188)
         pdf.cell(190, 7, safe_text("Guía rápida ante molestias (Semáforo)"))
 
-        pdf.set_font(font_name, "", 11.5)
-        line_height = 5.3
+        pdf.set_font(font_name, "", 10)
+        line_height = 4.4
         bar_x, bar_width, bar_gap = 10, 190, 2
         bar_y = 197
         for item in guidance['semaforo']:
-            text_lines = wrap_pdf_text(item['texto'], bar_width - 32)
-            bar_height = max(21, 8 + len(text_lines) * line_height + 4)
+            text_lines = wrap_pdf_text(item['texto'], bar_width - 27)
+            bar_height = max(19, 6 + len(text_lines) * line_height + 3)
             pdf.set_fill_color(*item['rgb_fill'])
             pdf.rect(bar_x, bar_y, bar_width, bar_height, style="F")
             pdf.set_fill_color(*item['accent_rgb'])
@@ -537,12 +539,12 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.set_font(font_name, "", 12)
             pdf.set_text_color(*item['rgb_txt'])
             pdf.set_xy(bar_x + 6, bar_y + 2)
-            pdf.cell(22, 6, safe_text(item['nombre']))
-            pdf.set_font(font_name, "", 11.5)
+            pdf.cell(18, 6, safe_text(item['nombre']))
+            pdf.set_font(font_name, "", 10)
             pdf.set_text_color(51, 65, 85)
-            pdf.set_xy(bar_x + 28, bar_y + 2)
+            pdf.set_xy(bar_x + 25, bar_y + 2)
             pdf.multi_cell(
-                bar_width - 32, line_height, safe_text("\n".join(text_lines)),
+                bar_width - 27, line_height, safe_text("\n".join(text_lines)),
                 border=0, align="L",
             )
             bar_y += bar_height + bar_gap
