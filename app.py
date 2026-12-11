@@ -534,7 +534,7 @@ if not df_latest.empty:
             c1, c2 = st.columns(2)
             with c1:
                 focus_items = "".join(
-                    f"<li><b>{html.escape(label)}:</b> {html.escape(text)}</li>"
+                    f"<li><b>{html.escape(label.upper())}:</b> {html.escape(text)}</li>"
                     for label, text in guidance['foco_condicional'].items()
                 )
                 st.markdown(f"""

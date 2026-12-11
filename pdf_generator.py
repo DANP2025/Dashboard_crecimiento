@@ -425,7 +425,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
                 pdf.set_text_color(30, 58, 138)
                 pdf.set_fill_color(224, 242, 254)
                 pdf.set_xy(x + 4, y_text)
-                pdf.cell(text_width, 5.2, safe_text(subtitle), border=0, fill=True)
+                pdf.cell(text_width, 5.2, safe_text(subtitle.upper()), border=0, fill=True)
                 y_text = pdf.get_y() + 5.2 + 0.6
 
                 pdf.set_font(font_name, "", 9.5)
@@ -530,21 +530,26 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         bar_x, bar_width, bar_gap = 10, 190, 2
         bar_y = 197
         for item in guidance['semaforo']:
-            text_lines = wrap_pdf_text(item['texto'], bar_width - 27)
+            x_label = bar_x + 6
+            pdf.set_font(font_name, "", 12)
+            label_w = max(28, pdf.get_string_width(safe_text("AMARILLO")) + 6)
+            x_desc = x_label + label_w
+            w_desc = bar_x + bar_width - x_desc - 4
+            pdf.set_font(font_name, "", 10)
+            text_lines = wrap_pdf_text(item['texto'], w_desc)
             bar_height = max(19, 6 + len(text_lines) * line_height + 3)
             pdf.set_fill_color(*item['rgb_fill'])
             pdf.rect(bar_x, bar_y, bar_width, bar_height, style="F")
             pdf.set_fill_color(*item['accent_rgb'])
             pdf.rect(bar_x, bar_y, 4, bar_height, style="F")
-            pdf.set_font(font_name, "", 12)
             pdf.set_text_color(*item['rgb_txt'])
-            pdf.set_xy(bar_x + 6, bar_y + 2)
-            pdf.cell(18, 6, safe_text(item['nombre']))
+            pdf.set_xy(x_label, bar_y + 2)
+            pdf.cell(label_w, 6, safe_text(item['nombre']))
             pdf.set_font(font_name, "", 10)
             pdf.set_text_color(51, 65, 85)
-            pdf.set_xy(bar_x + 25, bar_y + 2)
+            pdf.set_xy(x_desc, bar_y + 2)
             pdf.multi_cell(
-                bar_width - 27, line_height, safe_text("\n".join(text_lines)),
+                w_desc, line_height, safe_text("\n".join(text_lines)),
                 border=0, align="L",
             )
             bar_y += bar_height + bar_gap
