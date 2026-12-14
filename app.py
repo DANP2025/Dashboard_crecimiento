@@ -323,7 +323,7 @@ if not df_latest.empty:
         st.markdown("<hr>", unsafe_allow_html=True)
         st.markdown(f"<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Cinética de Crecimiento vs. Tiempo al PHV</h3>", unsafe_allow_html=True)
         
-        df_plot = df_filtrado.dropna(subset=['M.O']) 
+        df_plot = df_filtrado.dropna(subset=['M.O', 'Gr.T'])
         if not df_plot.empty:
             fig = px.scatter(df_plot, x='M.O', y='Gr.T', hover_name='Nombre y Apellido', hover_data={'Iniciales': True, 'M.O': ':.2f', 'Gr.T': ':.2f', 'Decision_Entrenamiento': True}, labels={'M.O': 'Tiempo al PHV (Años)', 'Gr.T': 'Velocidad de Crecimiento (cm/año)'})
             fig.update_traces(marker=dict(size=18, color='#3498DB', line=dict(width=2, color='white')))
@@ -481,7 +481,7 @@ if not df_latest.empty:
             render_html_table(df_t3_disp.style.map(color_gt, subset=['Velocidad de\nCrecimiento\n(Δ cm/año)']).format(generar_formato(df_t3_disp)), height="600px")
 
         st.markdown("<h3 style='text-align: center; color: #0F172A; margin-top: 40px; font-weight: 800; font-size: 2.2rem;'>Matriz Bivariada: Cinética de Crecimiento vs. Tiempo al PHV</h3>", unsafe_allow_html=True)
-        df_plot2 = df_filtrado.dropna(subset=['M.O'])
+        df_plot2 = df_filtrado.dropna(subset=['M.O', 'Gr.T'])
         if not df_plot2.empty:
             fig_c = px.scatter(df_plot2, x='M.O', y='Gr.T', hover_name='Nombre y Apellido', hover_data={'Iniciales': True, 'M.O': ':.2f', 'Gr.T': ':.2f', 'Decision_Entrenamiento': True}, labels={'M.O': 'Tiempo al PHV (Años)', 'Gr.T': 'Velocidad de Crecimiento (cm/año)'})
             fig_c.update_traces(marker=dict(size=16, color='#95A5A6', line=dict(width=1, color='white')))
@@ -569,7 +569,7 @@ if not df_latest.empty:
                 f"<li>{html.escape(text)}</li>" for text in guidance['prevencion_pautas']
             )
             semaphore_cards = "".join(
-                f"""<div style="flex: 1; min-width: 220px; background: rgb{item['rgb_fill']}; border-left: 7px solid {item['rgb_txt']}; border-radius: 10px; padding: 16px; margin: 6px;">
+                f"""<div style="flex: 1; min-width: 220px; background: rgb{item['rgb_fill']}; border-left: 7px solid rgb{item['accent_rgb']}; border-radius: 10px; padding: 16px; margin: 6px;">
                     <h4 style="margin: 0 0 8px; color: rgb{item['rgb_txt']}; font-size: 1.5rem;">{item['nombre']}</h4>
                     <p style="margin: 0; color: #334155; font-size: 1.15rem;">{html.escape(item['texto'])}</p>
                 </div>"""

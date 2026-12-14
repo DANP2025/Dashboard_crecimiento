@@ -396,7 +396,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         )
 
         cards_top = max(pdf.get_y() + 2, 160)
-        cards_bottom = 272
+        cards_bottom = 277
         cards_height = cards_bottom - cards_top
         cards = [
             (
@@ -418,7 +418,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             pdf.set_xy(x + 4, cards_top + 2)
             pdf.cell(width - 8, 7, safe_text(title), align="C")
 
-            y_text = cards_top + 14
+            y_text = cards_top + 13
             text_width = width - 8
             for subtitle, description in items:
                 pdf.set_font(font_name, "", 10.5)
@@ -430,14 +430,14 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
 
                 pdf.set_font(font_name, "", 9.5)
                 pdf.set_text_color(51, 65, 85)
-                line_height = 4.5
+                line_height = 4.3
                 pdf.set_xy(x + 4, y_text)
                 pdf.multi_cell(
                     text_width, line_height, safe_text(description),
                     border=0, align="J",
                 )
-                y_text = pdf.get_y() + 1.2
-            if y_text - 1.2 > cards_bottom - 4:
+                y_text = pdf.get_y() + 1.0
+            if y_text - 1.0 > cards_bottom - 4:
                 raise ValueError(f"El contenido de {title} excede el límite inferior de la página 3.")
     else:
         pdf.set_font(font_name, "", 12)
@@ -510,14 +510,14 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         draw_list_card(
             "Zonas más sensibles en esta etapa",
             guidance['prevencion_zonas'],
-            top=56,
-            height=55,
+            top=55,
+            height=52,
         )
         draw_list_card(
             "Recomendaciones de carga y seguimiento",
             guidance['prevencion_pautas'],
-            top=115,
-            height=70,
+            top=110,
+            height=75,
         )
 
         pdf.set_font(font_name, "", 13)
@@ -554,7 +554,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
             )
             bar_y += bar_height + bar_gap
 
-        if bar_y - bar_gap > 274:
+        if bar_y - bar_gap > 278:
             raise ValueError("El semáforo excede el límite inferior de la página 4.")
 
+    pdf.c_margin = 1.0
     return bytes(pdf.output())
