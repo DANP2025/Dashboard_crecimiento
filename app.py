@@ -297,8 +297,8 @@ if not df_latest.empty:
                 fig_bar = px.bar(df_bar, x='Nombre y Apellido', y='% PHV', labels={'% PHV': '% PHA'})
                 fig_bar.update_traces(marker_color=bar_colors, hovertemplate='<b>%{x}</b><br>% PAH: %{y:.2f}%<extra></extra>')
                 
-                fig_bar.add_hline(y=85, line_dash="dash", line_color="#10B981", line_width=2, layer="below")
-                fig_bar.add_hline(y=95, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
+                fig_bar.add_hline(y=85, line_dash="dash", line_color="#10B981", line_width=2, layer="above")
+                fig_bar.add_hline(y=95, line_dash="dash", line_color="#991B1B", line_width=2, layer="above")
                 
                 for idx, row in df_bar.iterrows():
                     fig_bar.add_annotation(

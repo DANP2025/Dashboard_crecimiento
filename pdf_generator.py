@@ -324,8 +324,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         colors_b = ['#10B981' if val < 85 else ('#F59E0B' if val < 95 else '#EF4444') for val in df_bar['% PHV']]
         fig_b = px.bar(df_bar, x='Nombre y Apellido', y='% PHV', title="Distribución del Estatus Madurativo (%PAH)", labels={'% PHV': '% PHA'})
         fig_b.update_traces(marker_color=colors_b, texttemplate='%{y:.1f}%', textposition='outside')
-        fig_b.add_hline(y=85, line_dash="dash", line_color="#10B981", line_width=2, layer="below")
-        fig_b.add_hline(y=95, line_dash="dash", line_color="#EF4444", line_width=2, layer="below")
+        fig_b.add_hline(y=85, line_dash="dash", line_color="#10B981", line_width=2, layer="above")
+        fig_b.add_hline(y=95, line_dash="dash", line_color="#991B1B", line_width=2, layer="above")
         fig_b.update_layout(width=960, height=400, title_x=0.5, plot_bgcolor='white', yaxis_range=[60, y_max], margin=dict(l=60, r=50, t=50, b=80), font=dict(size=16, family='Agency FB'))
         fig_b.update_yaxes(title_text="% PHA", title_font=dict(size=20, weight='bold'))
         img_b_bytes = safe_render_fig(fig_b)
