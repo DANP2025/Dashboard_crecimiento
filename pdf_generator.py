@@ -186,7 +186,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     pdf.set_text_color(15, 23, 42)
     pdf.cell(60, 6, "Ventana Crítica: Circa-PHV", border=0, align="C")
     pdf.cell(5, 6, "", border=0)
-    pdf.cell(60, 6, "Estatus Madurativo: Pre-PHV", border=0, align="C")
+    pdf.cell(60, 6, "Estatus Madurativo (% PHA)", border=0, align="C")
     pdf.cell(5, 6, "", border=0)
     pdf.cell(60, 6, "Alerta Neuromuscular", border=0, ln=True, align="C")
     
@@ -209,7 +209,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
     df_t1['Abs_MO'] = df_t1['M.O'].abs()
     
     top_phv = df_t1.sort_values('Abs_MO').head(1)[['Nombre y Apellido', 'M.O']]
-    top_siguen = df_filtrado[df_filtrado['M.O'] < 0].sort_values('Nombre y Apellido').head(1)[['Nombre y Apellido', '% PHV']]
+    top_siguen = df_filtrado.dropna(subset=['% PHV']).sort_values('Nombre y Apellido').head(1)[['Nombre y Apellido', '% PHV']]
     top_crec = df_filtrado.sort_values('Gr.T', ascending=False).head(1)[['Nombre y Apellido', 'Gr.T']]
     
     for i in range(1):
@@ -229,7 +229,7 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         if v1 != "":
             if val1 < -2: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
             elif val1 < -1: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
-            elif val1 < 1: pdf.set_fill_color(239, 68, 68); pdf.set_text_color(255,255,255)
+            elif val1 <= 1: pdf.set_fill_color(239, 68, 68); pdf.set_text_color(255,255,255)
             elif val1 < 2: pdf.set_fill_color(230, 126, 34); pdf.set_text_color(255,255,255)
             else: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
             pdf.cell(15, 6, v1, border=1, align="C", fill=True)
@@ -258,9 +258,8 @@ def create_pdf(jug_sel, data_jug, df_filtrado, df_historico):
         pdf.cell(5, 6, "", border=0)
         pdf.cell(45, 6, safe_text(n3), border=1)
         if v3 != "":
-            if val3 < 3: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
-            elif val3 < 5: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
-            elif val3 < 7.2: pdf.set_fill_color(230, 126, 34); pdf.set_text_color(255,255,255)
+            if val3 < 5: pdf.set_fill_color(16, 185, 129); pdf.set_text_color(0,0,0)
+            elif val3 < 7.2: pdf.set_fill_color(245, 158, 11); pdf.set_text_color(0,0,0)
             elif val3 < 9: pdf.set_fill_color(239, 68, 68); pdf.set_text_color(255,255,255)
             else: pdf.set_fill_color(142, 0, 0); pdf.set_text_color(255,255,255)
             pdf.cell(15, 6, v3, border=1, align="C", fill=True)

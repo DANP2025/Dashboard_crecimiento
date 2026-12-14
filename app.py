@@ -365,7 +365,7 @@ if not df_latest.empty:
             v_phv = data_jug['% PHV'].values[0] if not pd.isna(data_jug['% PHV'].values[0]) else 0
             v_grt = grt if not pd.isna(grt) else 0
         else:
-            v_edad, v_edad_phv, v_etapa, v_alt, v_peso, v_ritmo = "--", "(Blank)", "(Blank)", "(Blank)", "(Blank)", "(Blank)"
+            v_edad, v_edad_phv, v_etapa, v_alt, v_peso, v_ritmo = "--", "--", "--", "--", "--", "--"
             v_phv, v_grt, grt = 0, 0, np.nan 
 
         color_phv_gauge = "#10B981" if v_phv < 85 else ("#F59E0B" if v_phv < 95 else "#EF4444")
@@ -428,14 +428,13 @@ if not df_latest.empty:
             if pd.isna(val): return ''
             if val < -2: return 'background-color: #10B981; color: black; font-weight:bold;'
             if val < -1: return 'background-color: #F59E0B; color: black; font-weight:bold;'
-            if val < 1: return 'background-color: #EF4444; color: white; font-weight:bold;'
+            if val <= 1: return 'background-color: #EF4444; color: white; font-weight:bold;'
             if val < 2: return 'background-color: #E67E22; color: white; font-weight:bold;'
             return 'background-color: #10B981; color: black; font-weight:bold;'
         def color_gt(val):
             if pd.isna(val): return ''
-            if val < 3: return 'background-color: #10B981; color: black; font-weight:bold;'
-            if val < 5: return 'background-color: #F59E0B; color: black; font-weight:bold;'
-            if val < 7.2: return 'background-color: #E67E22; color: white; font-weight:bold;'
+            if val < 5: return 'background-color: #10B981; color: black; font-weight:bold;'
+            if val < 7.2: return 'background-color: #F59E0B; color: black; font-weight:bold;'
             if val < 9: return 'background-color: #EF4444; color: white; font-weight:bold;'
             return 'background-color: #8E0000; color: white; font-weight:bold;'
         def color_phv_table(val):
@@ -459,15 +458,15 @@ if not df_latest.empty:
             render_html_table(df_t1_disp.style.map(color_mo, subset=['Maturity Offset\n(Años al PHV)']).format(generar_formato(df_t1_disp)), height="600px")
             
         with col2:
-            st.markdown(title_style.format("Estatus Madurativo:<br>Fase Pre - PHV"), unsafe_allow_html=True)
-            df_t2 = df_filtrado[df_filtrado['M.O'] < 0][['Nombre y Apellido', 'Edad_Decimal', 'Edad PHV', '% PHV', 'M.O', 'Gr.T']].copy()
+            st.markdown(title_style.format("Estatus Madurativo:<br>(% PHA)"), unsafe_allow_html=True)
+            df_t2 = df_filtrado.dropna(subset=['% PHV'])[['Nombre y Apellido', 'Edad_Decimal', 'Edad PHV', '% PHV', 'M.O', 'Gr.T']].copy()
             # FIX: % PHA update to trigger correctly in dict formatter
             df_t2_disp = df_t2.sort_values('Nombre y Apellido').rename(columns={'Nombre y Apellido': 'Nombre y\nApellido', 'Edad_Decimal': 'Edad', 'Edad PHV': 'Edad\nPHV', '% PHV': '%\nPHA', 'M.O': 'Maturity Offset\n(Años al PHV)', 'Gr.T': 'Velocidad de\nCrecimiento\n(Δ cm/año)'})
             
             if df_t2_disp.empty:
                 st.markdown("""
                 <div style='display: flex; justify-content: center; align-items: center; height: 150px; border: 2px dashed #BDC3C7; border-radius: 10px; background-color: #F8F9FA; margin-top: 10px;'>
-                    <p style='color: #7F8C8D; font-family: "Agency FB"; font-size: 1.5rem; margin: 0; text-align: center;'>Sin jugadores en Fase Pre-PHV<br>(M.O < 0)</p>
+                    <p style='color: #7F8C8D; font-family: "Agency FB"; font-size: 1.5rem; margin: 0; text-align: center;'>Sin datos disponibles de % PHA</p>
                 </div>
                 """, unsafe_allow_html=True)
             else:
