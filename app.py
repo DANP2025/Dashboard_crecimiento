@@ -261,7 +261,8 @@ if not df_latest.empty:
                 'Fecha_Eval_Str': 'Últ.\nEval.'
             })
             cols_table = ['Nombre y\nApellido', 'Edad', 'Edad\nPHV', 'Altura\nActual (cm)', 'Altura Adulta\nPredicha (cm)', 'Velocidad de\nCrecimiento\n(Δ cm/año)', 'Maturity Offset\n(Años al PHV)', 'Últ.\nEval.']
-            styled_df = df_display.sort_values('Nombre y\nApellido')[cols_table].style.format(generar_formato(df_display[cols_table]))
+            df_table = df_display.sort_values('Nombre y\nApellido').reindex(columns=cols_table)
+            styled_df = df_table.style.format(generar_formato(df_table))
             render_html_table(styled_df, height="500px")
 
             # Proyección Dinámica de Estatura
