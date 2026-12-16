@@ -176,13 +176,13 @@ if not df_latest.empty:
                 st.markdown(f"""
                 <div class="sticky-player">
                     <img src="data:image/jpeg;base64,{b64_img}">
-                    <span class="sticky-player-name">{jug_sel}</span>
+                    <span class="sticky-player-name">{html.escape(jug_sel)}</span>
                 </div>
                 """, unsafe_allow_html=True)
             else:
                 st.markdown(f"""
                 <div class="sticky-player" style="padding-left: 20px;">
-                    <span class="sticky-player-name">👤 {jug_sel}</span>
+                    <span class="sticky-player-name">👤 {html.escape(jug_sel)}</span>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -236,7 +236,7 @@ if not df_latest.empty:
     def generar_formato(df):
         fmt = {}
         for c in df.columns:
-            if c in ['Edad', 'Edad\nBiológica', 'Edad\nPHV', 'Gr.T', 'M.O', '%\nMadurez', '%\nPHA', '% PHV', 'Maturity Offset\n(Años al PHV)', 'Velocidad de\nCrecimiento\n(Δ cm/año)']:
+            if c in ['Edad', 'Edad\nPHV', 'Gr.T', 'M.O', '%\nMadurez', '%\nPAH', '% PHV', 'Maturity Offset\n(Años al PHV)', 'Velocidad de\nCrecimiento\n(Δ cm/año)']:
                 fmt[c] = lambda x: f"{x:.2f}" if pd.notna(x) else ""
             elif c in ['Altura\nActual (cm)', 'Altura Adulta\nPredicha (cm)', 'Alt.(cm)', 'Alt.Pred']:
                 fmt[c] = lambda x: f"{x:.1f}" if pd.notna(x) else ""
@@ -257,9 +257,10 @@ if not df_latest.empty:
                 'Altura de Pie': 'Altura\nActual (cm)',
                 'Altura_Adulta_Predicha': 'Altura Adulta\nPredicha (cm)',
                 'Gr.T': 'Velocidad de\nCrecimiento\n(Δ cm/año)',
-                'M.O': 'Maturity Offset\n(Años al PHV)'
+                'M.O': 'Maturity Offset\n(Años al PHV)',
+                'Fecha_Eval_Str': 'Últ.\nEval.'
             })
-            cols_table = ['Nombre y\nApellido', 'Edad', 'Edad\nPHV', 'Altura\nActual (cm)', 'Altura Adulta\nPredicha (cm)', 'Velocidad de\nCrecimiento\n(Δ cm/año)', 'Maturity Offset\n(Años al PHV)']
+            cols_table = ['Nombre y\nApellido', 'Edad', 'Edad\nPHV', 'Altura\nActual (cm)', 'Altura Adulta\nPredicha (cm)', 'Velocidad de\nCrecimiento\n(Δ cm/año)', 'Maturity Offset\n(Años al PHV)', 'Últ.\nEval.']
             styled_df = df_display.sort_values('Nombre y\nApellido')[cols_table].style.format(generar_formato(df_display[cols_table]))
             render_html_table(styled_df, height="500px")
 
@@ -267,17 +268,19 @@ if not df_latest.empty:
             if jug_sel != "Todos" and not data_jug.empty:
                 pah_val = data_jug['Altura_Adulta_Predicha'].values[0]
                 if pd.notna(pah_val):
+                    err_50 = data_jug['Error_KR_50'].values[0] if 'Error_KR_50' in data_jug.columns and pd.notna(data_jug['Error_KR_50'].values[0]) else 2.2
+                    err_90 = data_jug['Error_KR_90'].values[0] if 'Error_KR_90' in data_jug.columns and pd.notna(data_jug['Error_KR_90'].values[0]) else 5.3
                     st.markdown(f"""
                     <div style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 18px; margin-top: 20px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
                         <h4 style="color: #0F172A; margin-top: 0; font-family: 'Agency FB'; font-size: 1.8rem; letter-spacing: 0.5px;">PROYECCIÓN DE ESTATURA FINAL: {pah_val:.1f} cm</h4>
                         <div style="display: flex; gap: 15px; margin-bottom: 12px; flex-wrap: wrap;">
                             <div style="flex: 1; min-width: 200px; background: #E0F2FE; border-left: 5px solid #3B82F6; padding: 12px; border-radius: 6px;">
                                 <p style="margin:0; font-size: 1.1rem; color: #1E3A8A; font-family: 'Agency FB';"><b>50% Probabilidad:</b></p>
-                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #1D4ED8;">{pah_val-2.2:.1f} cm - {pah_val+2.2:.1f} cm</p>
+                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #1D4ED8;">{pah_val-err_50:.1f} cm - {pah_val+err_50:.1f} cm</p>
                             </div>
                             <div style="flex: 1; min-width: 200px; background: #FEF3C7; border-left: 5px solid #F59E0B; padding: 12px; border-radius: 6px;">
                                 <p style="margin:0; font-size: 1.1rem; color: #92400E; font-family: 'Agency FB';"><b>90% Probabilidad:</b></p>
-                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #B45309;">{pah_val-5.3:.1f} cm - {pah_val+5.3:.1f} cm</p>
+                                <p style="margin:0; font-size: 1.5rem; font-weight: 900; color: #B45309;">{pah_val-err_90:.1f} cm - {pah_val+err_90:.1f} cm</p>
                             </div>
                         </div>
                         <p style="font-size: 0.95rem; color: #64748B; margin: 0; font-style: italic; line-height: 1.4;">
@@ -287,14 +290,13 @@ if not df_latest.empty:
                     """, unsafe_allow_html=True)
 
         with col_grafico:
-            st.markdown("<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Distribución del Estatus Madurativo (%PAH)</h3>", unsafe_allow_html=True)
+            st.markdown("<h3 style='text-align: center; color: #0F172A; font-weight: 800; font-size: 2.2rem;'>Distribución del Estatus Madurativo (% PAH)</h3>", unsafe_allow_html=True)
             df_bar = df_filtrado.dropna(subset=['% PHV']).sort_values('Nombre y Apellido')
             if not df_bar.empty:
                 y_max = max(105, df_bar['% PHV'].max() * 1.05)
                 bar_colors = ['#10B981' if v < 85 else ('#F59E0B' if v < 95 else '#EF4444') for v in df_bar['% PHV']]
                 
-                # FIX: Etiqueta del Eje Y a % PHA
-                fig_bar = px.bar(df_bar, x='Nombre y Apellido', y='% PHV', labels={'% PHV': '% PHA'})
+                fig_bar = px.bar(df_bar, x='Nombre y Apellido', y='% PHV', labels={'% PHV': '% PAH'})
                 fig_bar.update_traces(marker_color=bar_colors, hovertemplate='<b>%{x}</b><br>% PAH: %{y:.2f}%<extra></extra>')
                 
                 fig_bar.add_hline(y=85, line_dash="dash", line_color="#10B981", line_width=2, layer="above")
@@ -308,7 +310,7 @@ if not df_latest.empty:
                 
                 fig_bar.update_layout(yaxis_range=[60, y_max], plot_bgcolor='white', margin=dict(t=20, b=20), xaxis_title="", font=plotly_font_config, hoverlabel=plotly_hover_config)
                 # FIX: Asignar el título del eje Y
-                fig_bar.update_yaxes(title_text="% PHA", hoverformat=".2f", title_font=dict(size=20, weight='bold'))
+                fig_bar.update_yaxes(title_text="% PAH", hoverformat=".2f", title_font=dict(size=20, weight='bold'))
                 st.plotly_chart(fig_bar, use_container_width=True)
                 
                 # FIX: Leyenda HTML sin la frase introductoria, solo los cuadros de color
@@ -344,17 +346,10 @@ if not df_latest.empty:
         if not data_jug.empty:
             edad_val = data_jug['Edad_Decimal'].values[0]
             edad_phv_val = data_jug['Edad PHV'].values[0] if 'Edad PHV' in data_jug.columns else np.nan
+            sexo_val = data_jug['Sexo_Norm'].values[0] if 'Sexo_Norm' in data_jug.columns else 'M'
             v_edad = f"{edad_val:.2f}" if pd.notna(edad_val) else "--"
             v_edad_phv = f"{edad_phv_val:.2f}" if pd.notna(edad_phv_val) else "--"
-
-            if pd.isna(edad_phv_val):
-                v_etapa = "--"
-            elif edad_phv_val < 13.5:
-                v_etapa = "Temprano"
-            elif edad_phv_val <= 14.5:
-                v_etapa = "Normal"
-            else:
-                v_etapa = "Tardío"
+            v_etapa = data_processor.clasificar_ritmo_madurativo(edad_phv_val, sexo_val)
                 
             alt_val = data_jug['Altura de Pie'].values[0]
             peso_val = data_jug['Peso'].values[0]
@@ -381,6 +376,21 @@ if not df_latest.empty:
             c4.markdown(f"<div class='kpi-card'><p class='kpi-val'>{v_alt}</p><p class='kpi-label'>Talla (cm)</p></div>", unsafe_allow_html=True)
             c5.markdown(f"<div class='kpi-card'><p class='kpi-val'>{v_peso}</p><p class='kpi-label'>Masa Corporal</p></div>", unsafe_allow_html=True)
             c6.markdown(f"<div class='kpi-card'><p class='kpi-val'>{v_ritmo}</p><p class='kpi-label'>Velocidad de Crecimiento (Δ cm/año)</p></div>", unsafe_allow_html=True)
+            if (
+                not data_jug.empty
+                and 'Delta_Talla_Prev_cm' in data_jug.columns
+                and pd.notna(data_jug['Delta_Talla_Prev_cm'].values[0])
+            ):
+                fecha_prev = data_jug['Fecha_Eval_Prev'].values[0]
+                fecha_prev_str = pd.to_datetime(fecha_prev).strftime('%d/%m/%Y') if pd.notna(fecha_prev) else "--"
+                meses_prev = data_jug['Meses_Desde_Prev'].values[0]
+                delta_talla = data_jug['Delta_Talla_Prev_cm'].values[0]
+                delta_peso = data_jug['Delta_Peso_Prev_kg'].values[0] if 'Delta_Peso_Prev_kg' in data_jug.columns else np.nan
+                peso_text = f" | Peso {delta_peso:+.1f} kg" if pd.notna(delta_peso) else ""
+                st.info(
+                    f"Desde evaluación previa ({fecha_prev_str}), hace {meses_prev:.1f} meses: "
+                    f"Talla {delta_talla:+.1f} cm{peso_text}"
+                )
 
         with col_right:
             g1, g2 = st.columns(2)
@@ -388,7 +398,7 @@ if not df_latest.empty:
             f2 = "white" if (jug_sel == "Todos" or pd.isna(grt)) else "#0F172A"
             with g1:
                 # FIX: <br> explícito en los títulos de Indicators para envolver la frase larga
-                fig1 = go.Figure(go.Indicator(mode="gauge+number", value=v_phv, number={'font': {'size': 60, 'color': f1, 'family': 'Agency FB'}, 'valueformat': '.1f'}, domain={'x': [0, 1], 'y': [0, 1]}, title={'text': "Estatus Madurativo<br>(%PAH)", 'font': {'size': 20, 'color': '#7f8c8d', 'weight': 'bold', 'family': 'Agency FB'}}, gauge={'axis': {'range': [80, 100], 'tickwidth': 2, 'tickfont': {'size': 18, 'family': 'Agency FB'}}, 'bar': {'color': color_phv_gauge, 'thickness': 0.35}}))
+                fig1 = go.Figure(go.Indicator(mode="gauge+number", value=v_phv, number={'font': {'size': 60, 'color': f1, 'family': 'Agency FB'}, 'valueformat': '.1f'}, domain={'x': [0, 1], 'y': [0, 1]}, title={'text': "Estatus Madurativo<br>(% PAH)", 'font': {'size': 20, 'color': '#7f8c8d', 'weight': 'bold', 'family': 'Agency FB'}}, gauge={'axis': {'range': [80, 100], 'tickwidth': 2, 'tickfont': {'size': 18, 'family': 'Agency FB'}}, 'bar': {'color': color_phv_gauge, 'thickness': 0.35}}))
                 fig1.update_layout(height=320, margin=dict(l=40, r=40, t=90, b=20), font=plotly_font_config)
                 st.plotly_chart(fig1, use_container_width=True)
             with g2:
@@ -405,13 +415,15 @@ if not df_latest.empty:
         else:
             if pos_sel != "Todos": df_hist_plot = df_hist_plot[df_hist_plot['Posicion'] == pos_sel]
             if cat_sel != "Todos": df_hist_plot = df_hist_plot[df_hist_plot['Categoria'] == cat_sel]
-        def clasificar_etapa(e_phv):
-            if pd.isna(e_phv): return '--'
-            if e_phv < 13.5: return 'Temprano'
-            if e_phv <= 14.5: return 'Normal'
-            return 'Tardío'
-            
-        df_hist_plot['Etapa'] = df_hist_plot['Edad PHV'].apply(clasificar_etapa)
+        if 'Edad PHV' in df_hist_plot.columns:
+            df_hist_plot['Edad PHV'] = df_hist_plot['Edad PHV'].round(2)
+        df_hist_plot['Etapa'] = df_hist_plot.apply(
+            lambda row: data_processor.clasificar_ritmo_madurativo(
+                row['Edad PHV'],
+                row['Sexo_Norm'] if 'Sexo_Norm' in df_hist_plot.columns else 'M',
+            ),
+            axis=1,
+        )
         fig3 = px.scatter(df_hist_plot, x='Edad_Decimal', y='Altura de Pie', color='Etapa', color_discrete_map={'Temprano': '#EF4444', 'Normal': '#10B981', 'Tardío': '#F59E0B'}, hover_name='Nombre y Apellido', labels={'Edad_Decimal': 'Edad Cronológica (Años)', 'Altura de Pie': 'Talla (cm)'})
         fig3.update_traces(marker=dict(size=18, line=dict(width=2, color='white')))
         fig3.update_layout(plot_bgcolor='white', height=500, margin=dict(t=30, b=30), legend_title_text='Ritmo Madurativo', legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=22)), font=plotly_font_config, hoverlabel=plotly_hover_config)
@@ -454,19 +466,21 @@ if not df_latest.empty:
             st.markdown(title_style.format("Ventana Crítica:<br>Fase Circa - PHV"), unsafe_allow_html=True)
             df_t1 = df_filtrado[['Nombre y Apellido', 'Edad_Decimal', 'Edad PHV', 'M.O']].copy()
             df_t1['Abs_MO'] = df_t1['M.O'].abs()
-            df_t1_disp = df_t1.sort_values('Nombre y Apellido').drop(columns=['Abs_MO']).rename(columns={'Nombre y Apellido': 'Nombre y\nApellido', 'Edad_Decimal': 'Edad', 'Edad PHV': 'Edad\nPHV', 'M.O': 'Maturity Offset\n(Años al PHV)'})
+            df_t1_disp = df_t1.sort_values(
+                ['Abs_MO', 'Nombre y Apellido'],
+                na_position='last',
+            ).drop(columns=['Abs_MO']).rename(columns={'Nombre y Apellido': 'Nombre y\nApellido', 'Edad_Decimal': 'Edad', 'Edad PHV': 'Edad\nPHV', 'M.O': 'Maturity Offset\n(Años al PHV)'})
             render_html_table(df_t1_disp.style.map(color_mo, subset=['Maturity Offset\n(Años al PHV)']).format(generar_formato(df_t1_disp)), height="600px")
             
         with col2:
-            st.markdown(title_style.format("Estatus Madurativo:<br>(% PHA)"), unsafe_allow_html=True)
+            st.markdown(title_style.format("Estatus Madurativo:<br>(% PAH)"), unsafe_allow_html=True)
             df_t2 = df_filtrado.dropna(subset=['% PHV'])[['Nombre y Apellido', 'Edad_Decimal', 'Edad PHV', '% PHV', 'M.O', 'Gr.T']].copy()
-            # FIX: % PHA update to trigger correctly in dict formatter
-            df_t2_disp = df_t2.sort_values('Nombre y Apellido').rename(columns={'Nombre y Apellido': 'Nombre y\nApellido', 'Edad_Decimal': 'Edad', 'Edad PHV': 'Edad\nPHV', '% PHV': '%\nPHA', 'M.O': 'Maturity Offset\n(Años al PHV)', 'Gr.T': 'Velocidad de\nCrecimiento\n(Δ cm/año)'})
+            df_t2_disp = df_t2.sort_values('Nombre y Apellido').rename(columns={'Nombre y Apellido': 'Nombre y\nApellido', 'Edad_Decimal': 'Edad', 'Edad PHV': 'Edad\nPHV', '% PHV': '%\nPAH', 'M.O': 'Maturity Offset\n(Años al PHV)', 'Gr.T': 'Velocidad de\nCrecimiento\n(Δ cm/año)'})
             
             if df_t2_disp.empty:
                 st.markdown("""
                 <div style='display: flex; justify-content: center; align-items: center; height: 150px; border: 2px dashed #BDC3C7; border-radius: 10px; background-color: #F8F9FA; margin-top: 10px;'>
-                    <p style='color: #7F8C8D; font-family: "Agency FB"; font-size: 1.5rem; margin: 0; text-align: center;'>Sin datos disponibles de % PHA</p>
+                    <p style='color: #7F8C8D; font-family: "Agency FB"; font-size: 1.5rem; margin: 0; text-align: center;'>Sin datos disponibles de % PAH</p>
                 </div>
                 """, unsafe_allow_html=True)
             else:

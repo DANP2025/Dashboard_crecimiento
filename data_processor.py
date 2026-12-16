@@ -30,6 +30,29 @@ KHAMIS_ROCHE_MASCULINO_OFICIAL = {
     17.5: (-8.6756, 1.05558, -0.00575, -0.00950),
 }
 
+KHAMIS_ROCHE_FEMENINO_OFICIAL = {
+    8.0: (-6.2372, 1.051, -0.61704, 0.315),
+    8.5: (-5.6065, 1.010, -0.55992, 0.321),
+    9.0: (-4.7523, 0.960, -0.50644, 0.333),
+    9.5: (-2.7008, 0.900, -0.45755, 0.350),
+    10.0: (0.8509, 0.828, -0.41421, 0.373),
+    10.5: (5.0140, 0.742, -0.37737, 0.402),
+    11.0: (8.9002, 0.672, -0.34360, 0.420),
+    11.5: (11.6256, 0.642, -0.30899, 0.417),
+    12.0: (12.3038, 0.645, -0.27405, 0.395),
+    12.5: (10.8687, 0.674, -0.23922, 0.359),
+    13.0: (8.1636, 0.723, -0.20501, 0.312),
+    13.5: (4.6609, 0.784, -0.17174, 0.258),
+    14.0: (0.8230, 0.851, -0.13999, 0.202),
+    14.5: (-2.8759, 0.916, -0.11015, 0.148),
+    15.0: (-5.9704, 0.973, -0.08271, 0.099),
+    15.5: (-7.8823, 1.015, -0.05807, 0.059),
+    16.0: (-8.0743, 1.035, -0.03668, 0.033),
+    16.5: (-6.1381, 1.026, -0.01904, 0.024),
+    17.0: (-1.6657, 0.981, -0.00560, 0.036),
+    17.5: (5.7506, 0.892, 0.00000, 0.073),
+}
+
 
 def normalize_num_series(series):
     s = series.astype(str).str.strip().str.replace(',', '.', regex=False)
@@ -46,6 +69,22 @@ def normalize_dni(value):
     dni = re.sub(r'[\.\-\s]', '', dni)
     dni = dni.strip()
     return dni if dni and dni.lower() not in ('nan', 'none') else np.nan
+
+
+def clasificar_ritmo_madurativo(edad_phv, sexo_norm):
+    if pd.isna(edad_phv):
+        return "--"
+    if str(sexo_norm).upper() == "F":
+        if edad_phv < 11.5:
+            return "Temprano"
+        if edad_phv <= 12.5:
+            return "Normal"
+        return "Tardío"
+    if edad_phv < 13.5:
+        return "Temprano"
+    if edad_phv <= 14.5:
+        return "Normal"
+    return "Tardío"
 
 
 def official_intercepts():
@@ -374,9 +413,8 @@ def load_data_v26():
         if 'DNI' in df.columns:
             df['DNI'] = df['DNI'].apply(normalize_dni)
             df = df[df['DNI'].notna()].copy()
-        if 'Sexo' in df.columns:
-            df['Sexo'] = df['Sexo'].astype(str).str.strip().str.upper()
-            df['Sexo'] = df['Sexo'].replace({'MASCULINO': 'M', 'FEMENINO': 'F', 'NAN': np.nan, 'NONE': np.nan})
+        if 'Sexo' not in df.columns:
+            df['Sexo'] = 'M'
 
     except Exception as error:
         raise RuntimeError(f"Error procesando datos en la nube: {error}") from error
@@ -419,13 +457,24 @@ def load_data_v26():
     df['Mes_Año_Eval'] = df['Fecha de Evaluacion'].apply(lambda x: f"{meses_es[x.month]} {x.year}" if pd.notna(x) else np.nan)
     df['Edad_Decimal'] = (df['Fecha de Evaluacion'] - df['Fecha de Nacimiento']).dt.days / 365.25
     df = df.sort_values(by=['DNI', 'Fecha de Evaluacion'])
-    
-    cols_estaticas = ['Altura del padre', 'Altura de la madre', 'Posicion', 'URLFOTO']
+
+    sexo_limpio = df['Sexo'].astype(str).str.strip().str.upper()
+    sexo_limpio = sexo_limpio.replace({
+        'F': 'F', 'FEMENINO': 'F', 'FEMENINA': 'F', 'MUJER': 'F',
+        'M': 'M', 'MASCULINO': 'M', 'MASCULINA': 'M', 'HOMBRE': 'M',
+        'VARON': 'M', 'VARÓN': 'M',
+    })
+    sexo_limpio = sexo_limpio.replace(['', 'NAN', 'NONE'], np.nan)
+    df['Sexo_Norm'] = sexo_limpio
+    female_dnis = df.loc[df['Sexo_Norm'].eq('F'), 'DNI'].dropna().unique()
+
+    cols_estaticas = ['Sexo_Norm', 'Altura del padre', 'Altura de la madre', 'Posicion', 'URLFOTO']
     for col in cols_estaticas:
         if col in df.columns:
             if df[col].dtype == object:
                 df[col] = df[col].replace(r'^\s*$', np.nan, regex=True)
             df[col] = df.groupby('DNI')[col].ffill().bfill()
+    df['Sexo_Norm'] = np.where(df['DNI'].isin(female_dnis), 'F', 'M')
 
     # FIX CRÍTICO PARA FOTOS: Usar el endpoint thumbnail en lugar de uc?export=download
     def normalize_photo_url(url):
@@ -449,36 +498,58 @@ def load_data_v26():
 
     df['Leg'] = df['Altura de Pie'] - df['Altura sentado']
     df['Pxt'] = np.where(df['Altura de Pie'] > 0, (df['Peso'] / df['Altura de Pie']) * 100, np.nan)
-    
-    mirwald = -9.236 + 0.0002708 * df['Leg'] * df['Altura sentado'] - 0.001663 * df['Edad_Decimal'] * df['Leg'] + 0.007216 * df['Edad_Decimal'] * df['Altura sentado'] + 0.02292 * df['Pxt']
-    
+
+    is_female = df['Sexo_Norm'].eq('F')
+    mirwald_m = -9.236 + 0.0002708 * (df['Leg'] * df['Altura sentado']) - 0.001663 * (df['Edad_Decimal'] * df['Leg']) + 0.007216 * (df['Edad_Decimal'] * df['Altura sentado']) + 0.02292 * df['Pxt']
+    mirwald_f = -9.376 + 0.0001882 * (df['Leg'] * df['Altura sentado']) + 0.0022 * (df['Edad_Decimal'] * df['Leg']) + 0.005841 * (df['Edad_Decimal'] * df['Altura sentado']) - 0.002658 * (df['Edad_Decimal'] * df['Peso']) + 0.07693 * df['Pxt']
+    mirwald = np.where(is_female, mirwald_f, mirwald_m)
+
     df['AltPadre_cm'] = np.where((df['Altura del padre'] > 0) & (df['Altura del padre'] < 3), df['Altura del padre'] * 100, df['Altura del padre'])
     df['AltMadre_cm'] = np.where((df['Altura de la madre'] > 0) & (df['Altura de la madre'] < 3), df['Altura de la madre'] * 100, df['Altura de la madre'])
-    
-    df['Predictor_Genetico'] = ((df['AltPadre_cm'] + df['AltMadre_cm']) / 2)
+    df['AltPadre_cm'] = np.where(df['AltPadre_cm'].isna() & df['AltMadre_cm'].notna(), df['AltMadre_cm'] + 13.0, df['AltPadre_cm'])
+    df['AltMadre_cm'] = np.where(df['AltMadre_cm'].isna() & df['AltPadre_cm'].notna(), df['AltPadre_cm'] - 13.0, df['AltMadre_cm'])
+    df['Predictor_Genetico'] = (df['AltPadre_cm'] + df['AltMadre_cm']) / 2
 
-    moore2 = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Altura de Pie'])
-    valid_mirwald = mirwald.between(-3.5, 2.5) & (df['Leg'] > 0) & (df['Altura sentado'] > 0)
+    moore2_m = -7.999994 + 0.0036124 * (df['Edad_Decimal'] * df['Altura de Pie'])
+    moore2_f = -7.709133 + 0.0042232 * (df['Edad_Decimal'] * df['Altura de Pie'])
+    moore2 = np.where(is_female, moore2_f, moore2_m)
+    valid_mirwald = pd.Series(mirwald, index=df.index).between(-3.5, 2.5) & (df['Leg'] > 0) & (df['Altura sentado'] > 0) & (df['Peso'] > 0)
     valid_moore2 = (df['Edad_Decimal'] > 0) & (df['Altura de Pie'] > 0)
     df['M.O'] = np.where(valid_mirwald, mirwald, np.where(valid_moore2, moore2, np.nan))
-    
-    df['Edad Biológica'] = df['Edad_Decimal'] + df['M.O']
     df['Edad PHV'] = df['Edad_Decimal'] - df['M.O']
 
-    df['EdadParaTabla'] = (np.floor(df['Edad_Decimal'] * 2 + 0.5) / 2)
-    df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else "NaN")
-    
-    df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first')
     min_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').min()
     max_edad = pd.to_numeric(df_int['Edad_Anios'], errors='coerce').max()
-    edad_en_rango = df['Edad_Decimal'].between(min_edad - 0.5, max_edad + 1.0)
-    df['EdadParaTabla'] = np.where(edad_en_rango,
-                                    df['Edad_Decimal'].clip(lower=min_edad, upper=max_edad),
-                                    np.nan)
-    df['EdadParaTabla'] = df['EdadParaTabla'].apply(lambda x: np.floor(x * 2 + 0.5) / 2 if pd.notna(x) else np.nan)
-    df['Key_Edad'] = df['EdadParaTabla'].apply(lambda x: f"{float(x):.1f}" if pd.notna(x) else np.nan)
-    df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first')
-    df = pd.merge(df, df_int[['Key_Edad', 'B0', 'B1', 'B2', 'B3']], on='Key_Edad', how='left')
+    edad_en_rango = df['Edad_Decimal'].between(7.5, 18.5)
+    df['EdadParaTabla'] = np.where(
+        edad_en_rango,
+        df['Edad_Decimal'].clip(lower=8.0, upper=17.5),
+        np.nan,
+    )
+    df['EdadParaTabla'] = df['EdadParaTabla'].apply(
+        lambda x: np.floor(x * 2 + 0.5) / 2 if pd.notna(x) else np.nan
+    )
+    df['Key_Edad'] = df['EdadParaTabla'].apply(
+        lambda x: f"{float(x):.1f}" if pd.notna(x) else np.nan
+    )
+
+    df_int = df_int.drop_duplicates(subset=['Key_Edad'], keep='first').copy()
+    df_int['Sexo_Norm'] = 'M'
+    df_int_f = pd.DataFrame([
+        {'Edad_Anios': age, 'Sexo_Norm': 'F', 'Key_Edad': f"{age:.1f}",
+         'B0': coeff[0], 'B1': coeff[1], 'B2': coeff[2], 'B3': coeff[3]}
+        for age, coeff in KHAMIS_ROCHE_FEMENINO_OFICIAL.items()
+    ])
+    df_int_all = pd.concat([
+        df_int[['Sexo_Norm', 'Key_Edad', 'B0', 'B1', 'B2', 'B3']],
+        df_int_f,
+    ], ignore_index=True).drop_duplicates(subset=['Sexo_Norm', 'Key_Edad'], keep='first')
+    df = pd.merge(
+        df,
+        df_int_all[['Sexo_Norm', 'Key_Edad', 'B0', 'B1', 'B2', 'B3']],
+        on=['Sexo_Norm', 'Key_Edad'],
+        how='left',
+    )
 
     kr_valid = (df['Altura de Pie'] > 0) & (df['Peso'] > 0) & df[['B0','B1','B2','B3']].notna().all(axis=1) & df['Predictor_Genetico'].notna()
     df['Altura_Adulta_Predicha'] = np.where(
@@ -490,16 +561,18 @@ def load_data_v26():
     df['% PHV'] = np.where(df['Altura_Adulta_Predicha'] > 0,
                            (df['Altura de Pie'] / df['Altura_Adulta_Predicha']) * 100,
                            np.nan)
+    df['Error_KR_50'] = np.where(is_female, 1.7, 2.2)
+    df['Error_KR_90'] = np.where(is_female, 4.3, 5.3)
 
-    if 'Sexo' in df.columns:
-        female_mask = df['Sexo'].eq('F')
-        for col in ['M.O', 'Edad Biológica', 'Edad PHV', 'Altura_Adulta_Predicha', '% PHV']:
-            if col in df.columns:
-                df.loc[female_mask, col] = np.nan
+    df['Fecha_Eval_Prev'] = df.groupby('DNI')['Fecha de Evaluacion'].shift(1)
+    df['Meses_Desde_Prev'] = (df['Fecha de Evaluacion'] - df['Fecha_Eval_Prev']).dt.days / 30.4375
+    df['Delta_Talla_Prev_cm'] = df.groupby('DNI')['Altura de Pie'].diff()
+    df['Delta_Peso_Prev_kg'] = df.groupby('DNI')['Peso'].diff()
+    df['Fecha_Eval_Str'] = df['Fecha de Evaluacion'].apply(
+        lambda x: x.strftime('%d/%m/%Y') if pd.notna(x) else ""
+    )
 
     def categorizar(row):
-        if 'Sexo' in row and pd.notna(row['Sexo']) and str(row['Sexo']).upper() == 'F':
-            return "Requiere calibración femenina"
         if pd.isna(row['M.O']) or pd.isna(row['Gr.T']): return "Sin datos"
         if row['M.O'] < 0 and row['Gr.T'] < 7.2: return "Entrenamiento normal. Enfocar en tecnica."
         if row['M.O'] < 0 and row['Gr.T'] >= 7.2: return "Reducir volumen. Evitar picos."
