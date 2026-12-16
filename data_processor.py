@@ -289,7 +289,7 @@ def build_training_guidance(mo_val, grt_val, phv_pct):
             "rgb_fill": (254, 243, 199),
             "rgb_txt": (146, 64, 14),
             "accent_rgb": (245, 158, 11),
-            "texto": "Dolor moderado o persistente al trotar, realizar cambios de dirección o patear: suspender temporalmente las acciones de impacto y realizar evaluación médica o kinesiológica para definir el manejo de cargas.",
+            "texto": "Dolor moderado o persistente al trotar, realizar cambios de dirección o rematar: suspender temporalmente las acciones de impacto y realizar evaluación médica o kinesiológica para definir el manejo de cargas.",
         },
         {
             "nombre": "ROJO",
