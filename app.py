@@ -485,7 +485,7 @@ if not df_latest.empty:
                 </div>
                 """, unsafe_allow_html=True)
             else:
-                styled_t2 = df_t2_disp.style.map(color_phv_table, subset=['%\nPHA']).format(generar_formato(df_t2_disp))
+                styled_t2 = df_t2_disp.style.map(color_phv_table, subset=['%\nPAH']).format(generar_formato(df_t2_disp))
                 render_html_table(styled_t2, height="600px")
             
         with col3:
